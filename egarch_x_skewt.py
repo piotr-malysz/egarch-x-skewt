@@ -209,10 +209,46 @@ def standard_errors(f, x, bounds):
     return se, at_bound
 
 
+def numerical_scores(ll_fn, x, rel_step=1e-5):
+    """Per-observation scores d ll_t / d theta by central differences; ll_fn returns the ll_t vector."""
+    h = rel_step * np.maximum(np.abs(x), 1e-2)
+    cols = []
+    for i in range(len(x)):
+        up, dn = x.copy(), x.copy()
+        up[i] += h[i]
+        dn[i] -= h[i]
+        cols.append((ll_fn(up) - ll_fn(dn)) / (2 * h[i]))
+    return np.column_stack(cols)
+
+
+def robust_standard_errors(f, ll_fn, x, bounds):
+    """QML (sandwich) standard errors H^-1 J H^-1, valid when the innovation distribution is misspecified.
+
+    H is the Hessian of the negative log-likelihood f and J the sum of outer products of the
+    per-observation scores. Parameters at a bound get NaN, as in `standard_errors`.
+    """
+    lo, hi = np.array(bounds).T
+    at_bound = (x - lo < 1e-4 * (hi - lo)) | (hi - x < 1e-4 * (hi - lo))
+    se = np.full(len(x), np.nan)
+    free = np.where(~at_bound)[0]
+    if free.size:
+        hess = numerical_hessian(f, x)[np.ix_(free, free)]
+        g = numerical_scores(ll_fn, x)[:, free]
+        try:
+            h_inv = np.linalg.inv(hess)
+        except np.linalg.LinAlgError:
+            return se, at_bound
+        diag = np.diag(h_inv @ (g.T @ g) @ h_inv)
+        se[free] = np.where(diag > 0, np.sqrt(np.abs(diag)), np.nan)
+    return se, at_bound
+
+
 def estimate(r, x_rv, x_vol, s2_init):
     args = (r, x_rv, x_vol, s2_init)
     res = opt.differential_evolution(neg_loglik, bounds=BOUNDS, args=args, **DE_OPTIONS)
     se, at_bound = standard_errors(lambda p: neg_loglik(p, *args), res.x, BOUNDS)
+    res.se_robust, _ = robust_standard_errors(
+        lambda p: neg_loglik(p, *args), lambda p: run_filter(p, *args)[0], res.x, BOUNDS)
     return res, se, at_bound
 
 
@@ -236,20 +272,47 @@ def kupiec(hits, a):
     return pi, stats.chi2.sf(max(-2 * (ll0 - ll1), 0.0), 1)
 
 
+def christoffersen(hits, a):
+    """Christoffersen (1998) tests of VaR breaches: independence (first-order Markov) and conditional coverage.
+
+    Returns (p-value of independence, p-value of conditional coverage = Kupiec + independence, 2 df).
+    """
+    h = np.asarray(hits, dtype=bool)
+    prev, curr = h[:-1], h[1:]
+    n00 = int(np.sum(~prev & ~curr))
+    n01 = int(np.sum(~prev & curr))
+    n10 = int(np.sum(prev & ~curr))
+    n11 = int(np.sum(prev & curr))
+    pi01 = n01 / max(n00 + n01, 1)
+    pi11 = n11 / max(n10 + n11, 1)
+    pi = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+    xlogy = sp.xlogy
+    ll_markov = xlogy(n00, 1 - pi01) + xlogy(n01, pi01) + xlogy(n10, 1 - pi11) + xlogy(n11, pi11)
+    ll_iid = xlogy(n00 + n10, 1 - pi) + xlogy(n01 + n11, pi)
+    lr_ind = max(2.0 * (ll_markov - ll_iid), 0.0)
+    T, x = len(h), int(h.sum())
+    ll_a = xlogy(T - x, 1 - a) + xlogy(x, a)
+    ll_hat = xlogy(T - x, 1 - x / T) + xlogy(x, x / T)
+    lr_uc = max(2.0 * (ll_hat - ll_a), 0.0)
+    return float(stats.chi2.sf(lr_ind, 1)), float(stats.chi2.sf(lr_uc + lr_ind, 2))
+
+
 def report(dates, r, res, se, at_bound, sym, paths, sym_paths):
     T, k = len(r), len(res.x)
     nll, nll0 = res.fun, sym.fun
     print(f"\n=== EGARCH-X with Hansen's skewed t: {TICKER} "
           f"{dates[0].date()} .. {dates[-1].date()}, T = {T} ===")
     print(f"Differential evolution: {res.message} (iterations {res.nit}, evaluations {res.nfev})")
-    print(f"\n{'parameter':10s} {'estimate':>9s} {'std. err.':>9s} {'t':>7s}")
-    for name, val, s, b in zip(PARAM_NAMES, res.x, se, at_bound):
+    se_rob = getattr(res, "se_robust", np.full(k, np.nan))
+    print(f"\n{'parameter':10s} {'estimate':>9s} {'std. err.':>9s} {'t':>7s} {'robust se':>10s} {'robust t':>9s}")
+    for name, val, s, s_r, b in zip(PARAM_NAMES, res.x, se, se_rob, at_bound):
         if b:
             print(f"{name:10s} {val:9.4f} {'at bound':>9s}")
-        elif np.isfinite(s):
-            print(f"{name:10s} {val:9.4f} {s:9.4f} {val / s:7.2f}")
-        else:
-            print(f"{name:10s} {val:9.4f} {'n/a':>9s}")
+            continue
+        cols = f"{s:9.4f} {val / s:7.2f}" if np.isfinite(s) else f"{'n/a':>9s} {'':>7s}"
+        cols += f" {s_r:10.4f} {val / s_r:9.2f}" if np.isfinite(s_r) else f" {'n/a':>10s}"
+        print(f"{name:10s} {val:9.4f} {cols}")
+    print("(std. err.: inverse Hessian; robust: QML sandwich, valid if the skewed t is misspecified)")
 
     print(f"\nSkewed t:      log L = {-nll:.2f}   AIC = {2 * k + 2 * nll:.2f}   "
           f"BIC = {k * math.log(T) + 2 * nll:.2f}")
@@ -265,12 +328,17 @@ def report(dates, r, res, se, at_bound, sym, paths, sym_paths):
     print(f"Standardized residuals: mean {z.mean():.3f}, variance {z.var():.3f}, "
           f"skewness {stats.skew(z):.2f} (model: 0, 1, negative skewness when lam < 0)")
 
-    print("\nIn-sample VaR: share of days with a breach and Kupiec test p-value (p < 0.05: coverage rejected)")
-    print(f"  {'level':8s} {'skewed t':>18s} {'symmetric t':>20s}")
+    print("\nIn-sample VaR: share of days with a breach, Kupiec (uc), Christoffersen independence (ind) and")
+    print("conditional coverage (cc) p-values; p < 0.05 rejects the forecasts")
+    print(f"  {'level':8s} {'skewed t':>36s} {'symmetric t':>38s}")
     for a in VAR_LEVELS:
-        h1, p1 = kupiec(r < paths["var"][a], a)
-        h0, p0 = kupiec(r < sym_paths["var"][a], a)
-        print(f"  {a:6.0%}   {100 * h1:6.2f}% (p = {p1:.3f})   {100 * h0:9.2f}% (p = {p0:.3f})")
+        cells = []
+        for pth in (paths, sym_paths):
+            hits = r < pth["var"][a]
+            h, p_uc = kupiec(hits, a)
+            p_ind, p_cc = christoffersen(hits, a)
+            cells.append(f"{100 * h:6.2f}% uc {p_uc:.3f} ind {p_ind:.3f} cc {p_cc:.3f}")
+        print(f"  {a:6.0%}   {cells[0]:>36s}   {cells[1]:>36s}")
     print("  (out-of-sample VaR test: compare_garch.py)")
 
 

@@ -13,6 +13,11 @@ ln s2_t = omega + beta ln s2_{t-1} + alpha (|z_{t-1}| - E|z|) + gamma z_{t-1}
 - `x_vol`: log of volume relative to the mean of the previous 22 sessions
 - `lam < 0`: the left tail is longer than the right (large drops are more frequent than large rallies)
 
+Standard errors are reported twice: from the inverse Hessian and as QML (sandwich) errors, which stay valid
+when the skewed t is not the true innovation distribution. VaR forecasts are checked with the Kupiec test of
+the breach rate and the Christoffersen (1998) tests of independence and conditional coverage, which also
+reject forecasts whose breaches cluster in time.
+
 ## Files
 
 | File | Contents |
@@ -20,17 +25,21 @@ ln s2_t = omega + beta ln s2_{t-1} + alpha (|z_{t-1}| - E|z|) + gamma z_{t-1}
 | `egarch_x_skewt.py` | Main model: estimation (differential evolution), standard errors from the Hessian, LR test of skewness, in-sample VaR backtest, chart |
 | `compare_garch.py` | Comparison of GARCH(1,1), GJR-GARCH, TGARCH, EGARCH, GARCH-X and EGARCH-X, each with t and skewed t innovations, in sample and out of sample |
 | `egarch_nu_t.py` | Earlier variant: EGARCH-X with time-varying degrees of freedom filtered by a Laplace approximation (used only in the comparison) |
+| `tests/` | Checks of the skewed t moments and quantiles against numerical integration, the VaR tests, the filter on simulated data and the QML standard errors |
 
 ## Usage
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt        # or requirements-lock.txt for the exact tested versions
 python egarch_x_skewt.py
 python compare_garch.py
+pytest                                 # needs requirements-dev.txt
 ```
 
 The main script runs in about 10 seconds, the comparison in about 2.5 minutes.
-Tested with Python 3.14, numpy 2.3, pandas 2.3, scipy 1.18, numba 0.68, matplotlib 3.11, yfinance 0.2.66.
+Tested with Python 3.14, numpy 2.3, pandas 2.3, scipy 1.18, numba 0.68, matplotlib 3.11, yfinance 0.2.66. The results below
+were produced with these versions and before the robust standard errors and the Christoffersen columns
+were added. `requirements-lock.txt` pins the versions the test suite and CI use.
 
 ## Results
 

@@ -286,12 +286,14 @@ def out_of_sample(df):
         mu = m.expand(res.x)[0]
         paths[m.name] = ll
         ratio = rv / s2
-        hit1, p1 = ex.kupiec(r < var_quantile(mu, s2, nu, lam, 0.01), 0.01)
-        hit5, p5 = ex.kupiec(r < var_quantile(mu, s2, nu, lam, 0.05), 0.05)
+        breach1 = r < var_quantile(mu, s2, nu, lam, 0.01)
+        breach5 = r < var_quantile(mu, s2, nu, lam, 0.05)
+        hit1, p1 = ex.kupiec(breach1, 0.01)
+        hit5, p5 = ex.kupiec(breach5, 0.05)
         rows.append({"model": m.name, "k": m.k, "in-sample BIC": m.k * math.log(n_is) + 2 * res.fun,
                      "log score": ll.sum(), "QLIKE": np.mean(ratio - np.log(ratio) - 1),
-                     "VaR1% hits": 100 * hit1, "p Kupiec 1%": p1,
-                     "VaR5% hits": 100 * hit5, "p Kupiec 5%": p5})
+                     "VaR1% hits": 100 * hit1, "p Kupiec 1%": p1, "p CC 1%": ex.christoffersen(breach1, 0.01)[1],
+                     "VaR5% hits": 100 * hit5, "p Kupiec 5%": p5, "p CC 5%": ex.christoffersen(breach5, 0.05)[1]})
 
     tab = pd.DataFrame(rows).set_index("model")
     tab.insert(3, "Δ vs GARCH/t", tab["log score"] - tab.loc[BASE, "log score"])
@@ -301,11 +303,13 @@ def out_of_sample(df):
     tab["p LR lam=0"] = pd.Series(lr_skew_pvalues({n: -f.fun for n, f in fits.items()}))
     print("\nlog score: sum of forecast log densities (higher is better); QLIKE: lower is better;")
     print(f"DM t < 0: model worse than {REF}; VaR hits: % of days with a breach (targets 1% and 5%);")
+    print("p CC: Christoffersen conditional coverage (right rate and no clustering of breaches);")
     print("p LR lam=0: skewness test on the estimation sample\n")
     with pd.option_context("display.width", 250):
         print(tab.round({"in-sample BIC": 1, "log score": 1, "Δ vs GARCH/t": 1, "DM t": 2,
                          "p DM": 3, "QLIKE": 4, "VaR1% hits": 2, "p Kupiec 1%": 3,
-                         "VaR5% hits": 2, "p Kupiec 5%": 3, "p LR lam=0": 4}).to_string())
+                         "VaR5% hits": 2, "p Kupiec 5%": 3, "p CC 1%": 3, "p CC 5%": 3,
+                         "p LR lam=0": 4}).to_string())
     return tab, n_oos, period
 
 
