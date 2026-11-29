@@ -17,8 +17,8 @@ ln s2_t = omega + beta ln s2_{t-1} + alpha (|z_{t-1}| - E|z|) + gamma z_{t-1}
 
 | File | Contents |
 |---|---|
-| `egarch_x_skewt.py` | Main model: estimation (differential evolution), standard errors from the Hessian, LR test of skewness, in-sample VaR backtest, chart |
-| `compare_garch.py` | Comparison of GARCH(1,1), GJR-GARCH, TGARCH, EGARCH, GARCH-X and EGARCH-X, each with t and skewed t innovations, in sample and out of sample |
+| `egarch_x_skewt.py` | Main model: estimation (differential evolution), standard errors from the Hessian and quasi-ML sandwich errors (Bollerslev-Wooldridge), LR test of skewness, in-sample VaR backtest with Kupiec and Christoffersen tests, chart |
+| `compare_garch.py` | Comparison of GARCH(1,1), GJR-GARCH, TGARCH, EGARCH, GARCH-X and EGARCH-X, each with t and skewed t innovations, in sample and out of sample (walk-forward, re-estimated every `REFIT_YEARS`) |
 | `egarch_nu_t.py` | Earlier variant: EGARCH-X with time-varying degrees of freedom filtered by a Laplace approximation (used only in the comparison) |
 
 ## Usage
@@ -27,9 +27,13 @@ ln s2_t = omega + beta ln s2_{t-1} + alpha (|z_{t-1}| - E|z|) + gamma z_{t-1}
 pip install -r requirements.txt
 python egarch_x_skewt.py
 python compare_garch.py
+pytest
 ```
 
-The main script runs in about 10 seconds, the comparison in about 2.5 minutes.
+Prices are downloaded once into `data/` and reused, so reruns see the same data; delete the file to download again.
+
+The main script runs in about 10 seconds. The comparison takes about 2.5 minutes with one estimation
+(`REFIT_YEARS = 0`) and roughly eight times as long with the default yearly refits.
 Tested with Python 3.14, numpy 2.3, pandas 2.3, scipy 1.18, numba 0.68, matplotlib 3.11, yfinance 0.2.66.
 
 ## Results
@@ -50,6 +54,9 @@ Skewed vs symmetric t: log L -674.17 vs -685.98, LR = 23.6, p = 1.2e-6.
 ![Main model](egarch_x_skewt.png)
 
 ### Out of sample: estimated 2005-2018, one-day-ahead forecasts 2019-2025 (1760 sessions)
+
+This table comes from a single estimation (`REFIT_YEARS = 0`). The default now re-estimates every model each year
+on an expanding window and adds the Christoffersen independence and conditional-coverage tests to the VaR columns.
 
 | Variance model | Log score gain over GARCH(1,1)/t: t / skewed t | VaR 1% breaches (skewed t) | VaR 5% breaches (skewed t) |
 |---|---|---|---|

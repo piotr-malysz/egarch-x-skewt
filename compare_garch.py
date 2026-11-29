@@ -20,6 +20,7 @@ DATA_START, DATA_END = "2005-01-01", "2026-01-01"
 SHORT = ("2019-01-01", "2021-01-01")
 IN_SAMPLE = ("2005-01-01", "2019-01-01")
 OUT_SAMPLE_END = "2026-01-01"
+REFIT_YEARS = 1  # re-estimate every REFIT_YEARS on an expanding window; 0 = one fit on IN_SAMPLE
 DM_LAGS = 5
 OUT_PNG = "garch_comparison.png"
 SHOW_PLOT = True
@@ -267,45 +268,80 @@ def in_sample_table(df):
     return tab
 
 
-def out_of_sample(df):
-    full = build_data(df, IN_SAMPLE[0], OUT_SAMPLE_END, center_end=IN_SAMPLE[1])
-    n_is = int((full.dates < pd.Timestamp(IN_SAMPLE[1])).sum())
-    d_is = full.head(n_is)
-    n_oos = len(full.r) - n_is
-    period = (f"estimated {full.dates[0].year}–{full.dates[n_is - 1].year}, "
-              f"forecasts {full.dates[n_is].year}–{full.dates[-1].year}, {n_oos} sessions")
-    print(f"\n=== B. Out of sample: estimation {full.dates[0].date()} .. {full.dates[n_is - 1].date()} "
-          f"(T = {n_is}), forecasts {full.dates[n_is].date()} .. {full.dates[-1].date()} (T = {n_oos}) ===")
-    fits = fit_all(d_is)
+def refit_dates(first, end, years):
+    if years <= 0:
+        return [pd.Timestamp(first)]
+    out, d = [], pd.Timestamp(first)
+    while d < pd.Timestamp(end):
+        out.append(d)
+        d = d + pd.DateOffset(years=years)
+    return out
+
+
+def out_of_sample(df, refit_years=REFIT_YEARS):
+    """Walk-forward evaluation: the parameters are re-estimated on all data before each refit date (expanding
+    window, x_rv centered with the training mean only) and used for the forecasts up to the next refit date."""
+    starts = refit_dates(IN_SAMPLE[1], OUT_SAMPLE_END, refit_years)
+    blocks = {m.name: [] for m in MODELS}
+    first_fits, n_oos_total = None, 0
+    for b, start in enumerate(starts):
+        stop = starts[b + 1] if b + 1 < len(starts) else pd.Timestamp(OUT_SAMPLE_END)
+        full = build_data(df, IN_SAMPLE[0], OUT_SAMPLE_END, center_end=start)
+        n_is = int((full.dates < start).sum())
+        n_end = int((full.dates < stop).sum())
+        if n_end <= n_is:
+            continue
+        print(f"\n=== B. Refit {b + 1}/{len(starts)}: estimation {full.dates[0].date()} .. {full.dates[n_is - 1].date()} "
+              f"(T = {n_is}), forecasts {full.dates[n_is].date()} .. {full.dates[n_end - 1].date()} (T = {n_end - n_is}) ===")
+        fits = fit_all(full.head(n_is))
+        if first_fits is None:
+            first_fits, first_n = fits, n_is
+        for m in MODELS:
+            x = fits[m.name].x
+            ll, s2, nu, lam = (v[n_is:n_end] for v in m.path(x, full))
+            blocks[m.name].append((ll, s2, nu, lam, np.full(n_end - n_is, m.expand(x)[0])))
+        n_oos_total += n_end - n_is
+        last = full
+    n_first = int((last.dates < pd.Timestamp(IN_SAMPLE[1])).sum())
+    r, rv = last.r[n_first:], np.maximum(last.rv[n_first:], 1e-4)
+    n_oos = len(r)
+    assert n_oos == n_oos_total
+    how = f"refitted every {refit_years} year(s)" if refit_years > 0 else "estimated once"
+    period = (f"{how} on an expanding window from {last.dates[0].year}, "
+              f"forecasts {last.dates[n_first].year}–{last.dates[-1].year}, {n_oos} sessions")
 
     paths, rows = {}, []
-    r, rv = full.r[n_is:], np.maximum(full.rv[n_is:], 1e-4)
     for m in MODELS:
-        res = fits[m.name]
-        ll, s2, nu, lam = (x[n_is:] for x in m.path(res.x, full))
-        mu = m.expand(res.x)[0]
+        ll, s2, nu, lam, mu = (np.concatenate(parts) for parts in zip(*blocks[m.name]))
         paths[m.name] = ll
         ratio = rv / s2
-        hit1, p1 = ex.kupiec(r < var_quantile(mu, s2, nu, lam, 0.01), 0.01)
-        hit5, p5 = ex.kupiec(r < var_quantile(mu, s2, nu, lam, 0.05), 0.05)
-        rows.append({"model": m.name, "k": m.k, "in-sample BIC": m.k * math.log(n_is) + 2 * res.fun,
+        out = {}
+        for a in (0.01, 0.05):
+            hits = r < var_quantile(mu, s2, nu, lam, a)
+            out[a] = (ex.kupiec(hits, a), ex.christoffersen(hits, a))
+        res = first_fits[m.name]
+        rows.append({"model": m.name, "k": m.k, "in-sample BIC": m.k * math.log(first_n) + 2 * res.fun,
                      "log score": ll.sum(), "QLIKE": np.mean(ratio - np.log(ratio) - 1),
-                     "VaR1% hits": 100 * hit1, "p Kupiec 1%": p1,
-                     "VaR5% hits": 100 * hit5, "p Kupiec 5%": p5})
+                     "VaR1% hits": 100 * out[0.01][0][0], "p Kupiec 1%": out[0.01][0][1],
+                     "p indep. 1%": out[0.01][1][0], "p cond. cov. 1%": out[0.01][1][1],
+                     "VaR5% hits": 100 * out[0.05][0][0], "p Kupiec 5%": out[0.05][0][1],
+                     "p indep. 5%": out[0.05][1][0], "p cond. cov. 5%": out[0.05][1][1]})
 
     tab = pd.DataFrame(rows).set_index("model")
     tab.insert(3, "Δ vs GARCH/t", tab["log score"] - tab.loc[BASE, "log score"])
     dm = [dm_test(paths[n] - paths[REF]) if n != REF else (np.nan, np.nan) for n in tab.index]
     tab.insert(4, "DM t", [t for t, _ in dm])
     tab.insert(5, "p DM", [p for _, p in dm])
-    tab["p LR lam=0"] = pd.Series(lr_skew_pvalues({n: -f.fun for n, f in fits.items()}))
+    tab["p LR lam=0"] = pd.Series(lr_skew_pvalues({n: -f.fun for n, f in first_fits.items()}))
     print("\nlog score: sum of forecast log densities (higher is better); QLIKE: lower is better;")
     print(f"DM t < 0: model worse than {REF}; VaR hits: % of days with a breach (targets 1% and 5%);")
-    print("p LR lam=0: skewness test on the estimation sample\n")
-    with pd.option_context("display.width", 250):
+    print("p indep.: Christoffersen test that breaches do not cluster; p cond. cov.: coverage and independence jointly;")
+    print("in-sample BIC and p LR lam=0: first estimation window\n")
+    with pd.option_context("display.width", 300):
         print(tab.round({"in-sample BIC": 1, "log score": 1, "Δ vs GARCH/t": 1, "DM t": 2,
-                         "p DM": 3, "QLIKE": 4, "VaR1% hits": 2, "p Kupiec 1%": 3,
-                         "VaR5% hits": 2, "p Kupiec 5%": 3, "p LR lam=0": 4}).to_string())
+                         "p DM": 3, "QLIKE": 4, "VaR1% hits": 2, "p Kupiec 1%": 3, "p indep. 1%": 3,
+                         "p cond. cov. 1%": 3, "VaR5% hits": 2, "p Kupiec 5%": 3, "p indep. 5%": 3,
+                         "p cond. cov. 5%": 3, "p LR lam=0": 4}).to_string())
     return tab, n_oos, period
 
 
@@ -369,8 +405,12 @@ def plot_comparison(tab, n_oos, period, path=OUT_PNG):
     plt.close(fig)
 
 
-if __name__ == "__main__":
+def main():
     df = ex.load_data(ex.TICKER, DATA_START, DATA_END)
     in_sample_table(df)
     tab, n_oos, period = out_of_sample(df)
     plot_comparison(tab, n_oos, period)
+
+
+if __name__ == "__main__":
+    main()

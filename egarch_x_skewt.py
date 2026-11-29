@@ -1,4 +1,6 @@
+import hashlib
 import math
+from pathlib import Path
 
 import matplotlib
 import matplotlib.dates as mdates
@@ -37,12 +39,29 @@ BOUNDS = [
 DE_OPTIONS = dict(seed=42, maxiter=1000, popsize=15, tol=1e-8, polish=True)
 
 
+DATA_DIR = Path("data")
+
+
+def fetch_prices(ticker, fetch_start, end, refresh=False):
+    """Daily OHLCV from yfinance, stored once in data/ and reused, so a rerun sees the same prices.
+
+    Yahoo revises adjusted prices (dividends, splits) and old sessions, so the snapshot and its SHA-256 are what make
+    the results reproducible. Delete the file or pass refresh=True to download again."""
+    path = DATA_DIR / f"{ticker}_{pd.Timestamp(fetch_start).date()}_{pd.Timestamp(end).date()}.csv"
+    if refresh or not path.exists():
+        raw = yf.Ticker(ticker).history(start=fetch_start, end=end, auto_adjust=True)
+        if raw.empty:
+            raise RuntimeError(f"No data from yfinance for {ticker} ({pd.Timestamp(fetch_start).date()} .. {end}).")
+        raw.index = raw.index.tz_localize(None).normalize()
+        DATA_DIR.mkdir(exist_ok=True)
+        raw[["Open", "High", "Low", "Close", "Volume"]].to_csv(path, index_label="Date")
+    print(f"[data] {path} (sha256 {hashlib.sha256(path.read_bytes()).hexdigest()[:16]})")
+    return pd.read_csv(path, index_col="Date", parse_dates=True)
+
+
 def load_data(ticker, start, end, warmup_days=WARMUP_CALENDAR_DAYS):
     fetch_start = pd.Timestamp(start) - pd.Timedelta(days=warmup_days)
-    raw = yf.Ticker(ticker).history(start=fetch_start, end=end, auto_adjust=True)
-    if raw.empty:
-        raise RuntimeError(f"No data from yfinance for {ticker} ({fetch_start.date()} .. {end}).")
-    raw.index = raw.index.tz_localize(None).normalize()
+    raw = fetch_prices(ticker, fetch_start, end)
 
     px = raw[["Open", "High", "Low", "Close", "Volume"]].dropna()
     tol = 1e-9
@@ -209,10 +228,45 @@ def standard_errors(f, x, bounds):
     return se, at_bound
 
 
+def numerical_scores(ll_t, x, rel_step=1e-4):
+    """Per-observation gradients of the log-likelihood (T x k), by central differences."""
+    h = rel_step * np.maximum(np.abs(x), 1e-2)
+    cols = []
+    for i in range(len(x)):
+        up, dn = x.copy(), x.copy()
+        up[i] += h[i]
+        dn[i] -= h[i]
+        cols.append((ll_t(up) - ll_t(dn)) / (2 * h[i]))
+    return np.column_stack(cols)
+
+
+def robust_standard_errors(f, ll_t, x, bounds):
+    """Quasi-ML (Bollerslev-Wooldridge) sandwich errors H^-1 J H^-1, robust to a misspecified density.
+
+    H is the Hessian of the negative log-likelihood and J the outer product of the per-observation scores, both
+    restricted to the parameters that are not at a bound."""
+    lo, hi = np.array(bounds).T
+    at_bound = (x - lo < 1e-4 * (hi - lo)) | (hi - x < 1e-4 * (hi - lo))
+    se = np.full(len(x), np.nan)
+    free = np.where(~at_bound)[0]
+    if free.size:
+        hess = numerical_hessian(f, x)[np.ix_(free, free)]
+        g = numerical_scores(ll_t, x)[:, free]
+        try:
+            h_inv = np.linalg.inv(hess)
+            cov = h_inv @ (g.T @ g) @ h_inv
+            diag = np.diag(cov)
+            se[free] = np.where(diag > 0, np.sqrt(np.abs(diag)), np.nan)
+        except np.linalg.LinAlgError:
+            pass
+    return se
+
+
 def estimate(r, x_rv, x_vol, s2_init):
     args = (r, x_rv, x_vol, s2_init)
     res = opt.differential_evolution(neg_loglik, bounds=BOUNDS, args=args, **DE_OPTIONS)
     se, at_bound = standard_errors(lambda p: neg_loglik(p, *args), res.x, BOUNDS)
+    res.se_robust = robust_standard_errors(lambda p: neg_loglik(p, *args), lambda p: run_filter(p, *args)[0], res.x, BOUNDS)
     return res, se, at_bound
 
 
@@ -236,20 +290,49 @@ def kupiec(hits, a):
     return pi, stats.chi2.sf(max(-2 * (ll0 - ll1), 0.0), 1)
 
 
+def christoffersen(hits, a):
+    """Christoffersen (1998) tests on a 0/1 breach series: independence (first-order Markov against i.i.d.) and
+    conditional coverage (Kupiec and independence jointly). Returns the two p-values."""
+    h = np.asarray(hits, int)
+    prev, curr = h[:-1], h[1:]
+    n00 = int(np.sum((prev == 0) & (curr == 0)))
+    n01 = int(np.sum((prev == 0) & (curr == 1)))
+    n10 = int(np.sum((prev == 1) & (curr == 0)))
+    n11 = int(np.sum((prev == 1) & (curr == 1)))
+
+    def xlogy(x, y):
+        return x * math.log(y) if x > 0 else 0.0
+
+    p01 = n01 / max(n00 + n01, 1)
+    p11 = n11 / max(n10 + n11, 1)
+    p = (n01 + n11) / max(n00 + n01 + n10 + n11, 1)
+    ll_ind = xlogy(n00, 1 - p01) + xlogy(n01, p01) + xlogy(n10, 1 - p11) + xlogy(n11, p11)
+    ll_iid = xlogy(n00 + n10, 1 - p) + xlogy(n01 + n11, p)
+    lr_ind = max(2.0 * (ll_ind - ll_iid), 0.0)
+    T, x = len(h), int(h.sum())
+    pi = x / T
+    ll0 = (T - x) * math.log(1 - a) + x * math.log(a)
+    ll1 = xlogy(T - x, 1 - pi) + xlogy(x, pi)
+    lr_uc = max(2.0 * (ll1 - ll0), 0.0)
+    return stats.chi2.sf(lr_ind, 1), stats.chi2.sf(lr_uc + lr_ind, 2)
+
+
 def report(dates, r, res, se, at_bound, sym, paths, sym_paths):
     T, k = len(r), len(res.x)
     nll, nll0 = res.fun, sym.fun
     print(f"\n=== EGARCH-X with Hansen's skewed t: {TICKER} "
           f"{dates[0].date()} .. {dates[-1].date()}, T = {T} ===")
     print(f"Differential evolution: {res.message} (iterations {res.nit}, evaluations {res.nfev})")
-    print(f"\n{'parameter':10s} {'estimate':>9s} {'std. err.':>9s} {'t':>7s}")
-    for name, val, s, b in zip(PARAM_NAMES, res.x, se, at_bound):
+    robust = getattr(res, "se_robust", np.full(len(res.x), np.nan))
+    print(f"\n{'parameter':10s} {'estimate':>9s} {'std. err.':>9s} {'t':>7s} {'robust se':>10s} {'robust t':>9s}")
+    for name, val, s, sr, b in zip(PARAM_NAMES, res.x, se, robust, at_bound):
         if b:
             print(f"{name:10s} {val:9.4f} {'at bound':>9s}")
-        elif np.isfinite(s):
-            print(f"{name:10s} {val:9.4f} {s:9.4f} {val / s:7.2f}")
-        else:
-            print(f"{name:10s} {val:9.4f} {'n/a':>9s}")
+            continue
+        cols = f"{s:9.4f} {val / s:7.2f}" if np.isfinite(s) else f"{'n/a':>9s} {'':>7s}"
+        cols += f" {sr:10.4f} {val / sr:9.2f}" if np.isfinite(sr) else f" {'n/a':>10s}"
+        print(f"{name:10s} {val:9.4f} {cols}")
+    print("(std. err.: inverse Hessian; robust: quasi-ML sandwich, valid if the skewed t is only an approximation)")
 
     print(f"\nSkewed t:      log L = {-nll:.2f}   AIC = {2 * k + 2 * nll:.2f}   "
           f"BIC = {k * math.log(T) + 2 * nll:.2f}")
@@ -265,12 +348,15 @@ def report(dates, r, res, se, at_bound, sym, paths, sym_paths):
     print(f"Standardized residuals: mean {z.mean():.3f}, variance {z.var():.3f}, "
           f"skewness {stats.skew(z):.2f} (model: 0, 1, negative skewness when lam < 0)")
 
-    print("\nIn-sample VaR: share of days with a breach and Kupiec test p-value (p < 0.05: coverage rejected)")
-    print(f"  {'level':8s} {'skewed t':>18s} {'symmetric t':>20s}")
+    print("\nIn-sample VaR: share of days with a breach, Kupiec p-value and Christoffersen independence p-value")
+    print("(p < 0.05: coverage rejected, or breaches cluster)")
+    print(f"  {'level':8s} {'skewed t':>30s} {'symmetric t':>32s}")
     for a in VAR_LEVELS:
-        h1, p1 = kupiec(r < paths["var"][a], a)
-        h0, p0 = kupiec(r < sym_paths["var"][a], a)
-        print(f"  {a:6.0%}   {100 * h1:6.2f}% (p = {p1:.3f})   {100 * h0:9.2f}% (p = {p0:.3f})")
+        b1, b0 = r < paths["var"][a], r < sym_paths["var"][a]
+        h1, p1 = kupiec(b1, a)
+        h0, p0 = kupiec(b0, a)
+        i1, i0 = christoffersen(b1, a)[0], christoffersen(b0, a)[0]
+        print(f"  {a:6.0%}   {100 * h1:6.2f}% (p = {p1:.3f}, ind. {i1:.3f})   {100 * h0:9.2f}% (p = {p0:.3f}, ind. {i0:.3f})")
     print("  (out-of-sample VaR test: compare_garch.py)")
 
 
@@ -361,7 +447,7 @@ def plot_results(dates, r, x_rv, x_vol, rv, params, paths, sym, path=OUT_PNG):
     plt.close(fig)
 
 
-if __name__ == "__main__":
+def main():
     data = load_data(TICKER, START_DATE, END_DATE)
     dates, r, x_rv, x_vol, rv, s2_init = prepare_sample(data, START_DATE, END_DATE)
     res, se, at_bound = estimate(r, x_rv, x_vol, s2_init)
@@ -370,3 +456,7 @@ if __name__ == "__main__":
     sym_paths = model_paths(sym.x_full, r, x_rv, x_vol, s2_init)
     report(dates, r, res, se, at_bound, sym, paths, sym_paths)
     plot_results(dates, r, x_rv, x_vol, rv, res.x, paths, sym)
+
+
+if __name__ == "__main__":
+    main()
