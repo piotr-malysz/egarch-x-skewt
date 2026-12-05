@@ -84,3 +84,42 @@ def test_refit_dates_and_training_only_centering():
     train = d.dates < pd.Timestamp("2006-01-01")
     assert abs(d.x_rv[train].mean()) < 1e-12
     assert abs(d.x_rv[~train].mean()) > 1e-6
+
+
+def _simulate_realized_egarch(p, T=3000, seed=0):
+    rng = np.random.default_rng(seed)
+    mu, omega, beta, tau1, tau2, gamma, xi, phi, d1, d2, sig_u = p[:11]
+    ln_h = np.empty(T)
+    r, x = np.empty(T), np.empty(T)
+    ln_h[0], z_prev, u_prev = 0.0, 0.0, 0.0
+    for t in range(T):
+        if t > 0:
+            ln_h[t] = omega + beta * ln_h[t - 1] + tau1 * z_prev + tau2 * (z_prev**2 - 1) + gamma * u_prev
+        z, u = rng.standard_normal(), sig_u * rng.standard_normal()
+        r[t] = mu + np.exp(0.5 * ln_h[t]) * z
+        x[t] = xi + phi * ln_h[t] + d1 * z + d2 * (z * z - 1) + u
+        z_prev, u_prev = z, u
+    return r, x, np.exp(ln_h)
+
+
+def test_realized_egarch_filter_recovers_the_simulated_variance():
+    # nu = 200 and lam = 0: the skewed t is practically normal, like the simulation
+    p = np.array([0.02, -0.01, 0.95, -0.15, 0.05, 0.2, 0.1, 1.0, -0.05, 0.15, 0.6, 0.0, 200.0, 0.0])
+    r, x, h = _simulate_realized_egarch(p)
+    vol = np.zeros_like(r)
+    ll_r, ll_x, h_f = cg.realized_egarch_filter(p, r, x, vol, 1.0)
+    assert np.allclose(h_f, h, rtol=1e-8)
+    worse = p.copy()
+    worse[5] = 0.0  # drop the realized-measure channel
+    ll_r2, ll_x2, _ = cg.realized_egarch_filter(worse, r, x, vol, 1.0)
+    assert (ll_r + ll_x).sum() > (ll_r2 + ll_x2).sum()
+
+
+def test_realized_models_are_scored_on_returns_but_fitted_on_the_joint_likelihood():
+    m = next(m for m in cg.MODELS if m.name == "Realized EGARCH / skew-t")
+    p = np.array([0.02, -0.01, 0.95, -0.15, 0.05, 0.2, 0.1, 1.0, -0.05, 0.15, 0.6, 0.0, 8.0, -0.1])
+    r, x, _ = _simulate_realized_egarch(p, T=500)
+    d = cg.Data(pd.bdate_range("2020-01-01", periods=500), r, x, np.zeros(500), np.exp(x), np.ones(500), 1.0)
+    ll_r, ll_x, _ = cg.realized_egarch_filter(p, r, x, np.zeros(500), 1.0)
+    assert m.run(p, d)[0].sum() == pytest.approx(ll_r.sum())
+    assert m.objective(p, d).sum() == pytest.approx((ll_r + ll_x).sum())
