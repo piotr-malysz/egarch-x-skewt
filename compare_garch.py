@@ -92,6 +92,66 @@ def tgarch_filter(p, r, s2_init):
     return ll, s * s
 
 
+@njit(cache=True)
+def realized_garch_filter(p, r, x, vol, s2_init):
+    """Log-linear Realized GARCH(1,1) of Hansen, Huang and Shek (2012), with an optional volume term.
+
+    ln h_t = omega + beta ln h_{t-1} + gamma ln x_{t-1} + delta_vol vol_{t-1}
+    ln x_t = xi + phi ln h_t + tau1 z_t + tau2 (z_t^2 - 1) + u_t,  u_t ~ N(0, sigma_u^2)
+
+    ``x`` is the centered log realized measure (x_rv). Returns the log density of the return, the log density of the
+    realized measure given the return, and h_t.
+    """
+    mu, omega, beta, gamma, xi, phi = p[0], p[1], p[2], p[3], p[4], p[5]
+    tau1, tau2, sig_u, d_vol, nu, lam = p[6], p[7], p[8], p[9], p[10], p[11]
+    logc, ka, kb = ex.skewt_consts(nu, lam)
+    T = r.shape[0]
+    ln_h = np.empty(T)
+    ll_r = np.empty(T)
+    ll_x = np.empty(T)
+    for t in range(T):
+        if t == 0:
+            ln_h[0] = math.log(s2_init)
+        else:
+            ln_h[t] = omega + beta * ln_h[t - 1] + gamma * x[t - 1] + d_vol * vol[t - 1]
+            ln_h[t] = min(max(ln_h[t], -12.0), 8.0)
+        z = (r[t] - mu) * math.exp(-0.5 * ln_h[t])
+        ll_r[t] = ex.skewt_logpdf(z, nu, lam, logc, ka, kb) - 0.5 * ln_h[t]
+        u = x[t] - xi - phi * ln_h[t] - tau1 * z - tau2 * (z * z - 1.0)
+        ll_x[t] = -0.5 * (math.log(2.0 * math.pi) + 2.0 * math.log(sig_u) + (u / sig_u) ** 2)
+    return ll_r, ll_x, np.exp(ln_h)
+
+
+@njit(cache=True)
+def realized_egarch_filter(p, r, x, vol, s2_init):
+    """Realized EGARCH(1,1) of Hansen and Huang (2016), with an optional volume term.
+
+    ln h_t = omega + beta ln h_{t-1} + tau1 z_{t-1} + tau2 (z_{t-1}^2 - 1) + gamma u_{t-1} + delta_vol vol_{t-1}
+    ln x_t = xi + phi ln h_t + d1 z_t + d2 (z_t^2 - 1) + u_t,  u_t ~ N(0, sigma_u^2)
+    """
+    mu, omega, beta, tau1, tau2, gamma = p[0], p[1], p[2], p[3], p[4], p[5]
+    xi, phi, d1, d2, sig_u, d_vol, nu, lam = p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]
+    logc, ka, kb = ex.skewt_consts(nu, lam)
+    T = r.shape[0]
+    ln_h = np.empty(T)
+    ll_r = np.empty(T)
+    ll_x = np.empty(T)
+    z_prev, u_prev = 0.0, 0.0
+    for t in range(T):
+        if t == 0:
+            ln_h[0] = math.log(s2_init)
+        else:
+            ln_h[t] = (omega + beta * ln_h[t - 1] + tau1 * z_prev + tau2 * (z_prev * z_prev - 1.0)
+                       + gamma * u_prev + d_vol * vol[t - 1])
+            ln_h[t] = min(max(ln_h[t], -12.0), 8.0)
+        z = (r[t] - mu) * math.exp(-0.5 * ln_h[t])
+        ll_r[t] = ex.skewt_logpdf(z, nu, lam, logc, ka, kb) - 0.5 * ln_h[t]
+        u = x[t] - xi - phi * ln_h[t] - d1 * z - d2 * (z * z - 1.0)
+        ll_x[t] = -0.5 * (math.log(2.0 * math.pi) + 2.0 * math.log(sig_u) + (u / sig_u) ** 2)
+        z_prev, u_prev = z, u
+    return ll_r, ll_x, np.exp(ln_h)
+
+
 def skewt_neg_m2(nu, lam):
     logc, a, b = ex.skewt_consts(nu, lam)
     k = math.exp(logc) * (nu - 2.0) / (nu - 1.0)
@@ -132,6 +192,30 @@ def run_egarch_x(p, d):
     return ll, np.exp(ln_s2), np.full(len(ll), p[7]), np.full(len(ll), p[8])
 
 
+def run_realized(p, d):
+    ll_r, _, s2 = realized_garch_filter(p, d.r, d.x_rv, d.x_vol, d.s2_init)
+    return ll_r, s2, np.full(len(ll_r), p[10]), np.full(len(ll_r), p[11])
+
+
+def realized_joint(p, d):
+    ll_r, ll_x, _ = realized_garch_filter(p, d.r, d.x_rv, d.x_vol, d.s2_init)
+    return ll_r + ll_x
+
+
+def run_realized_e(p, d):
+    ll_r, _, s2 = realized_egarch_filter(p, d.r, d.x_rv, d.x_vol, d.s2_init)
+    return ll_r, s2, np.full(len(ll_r), p[12]), np.full(len(ll_r), p[13])
+
+
+def realized_e_joint(p, d):
+    ll_r, ll_x, _ = realized_egarch_filter(p, d.r, d.x_rv, d.x_vol, d.s2_init)
+    return ll_r + ll_x
+
+
+def realized_ok(p):
+    return abs(p[2] + p[3] * p[5]) < 1.0  # persistence of ln h: beta + gamma * phi
+
+
 def t_logpdf(z2, nu):
     w = nu - 2.0
     return (sp.gammaln(0.5 * (nu + 1)) - sp.gammaln(0.5 * nu)
@@ -145,7 +229,14 @@ def run_egarch_nu_t(p, d):
 
 
 class Model:
-    def __init__(self, variance, dist, names, bounds, fixed, run, check=None):
+    """A variance model with a return distribution.
+
+    ``objective`` is the log likelihood maximized in estimation; by default the log density of the returns. Realized
+    GARCH maximizes the joint likelihood of returns and the realized measure, but its forecasts are scored, like every
+    other model's, on the returns alone (the partial log likelihood of Hansen, Huang and Shek 2012).
+    """
+
+    def __init__(self, variance, dist, names, bounds, fixed, run, check=None, objective=None):
         self.variance, self.dist = variance, dist
         self.name = f"{variance} / {dist}"
         self.free = [i for i, n in enumerate(names) if n not in fixed]
@@ -155,6 +246,7 @@ class Model:
         for n, v in fixed.items():
             self.base[names.index(n)] = v
         self.run, self.check = run, check
+        self.objective = objective if objective is not None else (lambda p, d: run(p, d)[0])
 
     @property
     def k(self):
@@ -169,7 +261,7 @@ class Model:
         p = self.expand(q)
         if self.check is not None and not self.check(p):
             return 1e10
-        ll = self.run(p, d)[0].sum()
+        ll = self.objective(p, d).sum()
         return -ll if np.isfinite(ll) else 1e10
 
     def fit(self, d):
@@ -182,11 +274,20 @@ class Model:
     def path(self, q, d):
         return self.run(self.expand(q), d)
 
+    def return_loglik(self, q, d):
+        return float(self.path(q, d)[0].sum())
+
 
 GJ_NAMES = ["mu", "omega", "alpha", "gamma", "beta", "pi_rv", "pi_v", "nu", "lam"]
 GJ_BOUNDS = [(-0.5, 0.5), (1e-6, 1.0), (0.0, 0.5), (-0.3, 0.5), (0.0, 0.999),
              (0.0, 1.0), (0.0, 1.0), (3.0, 20.0), (-0.9, 0.9)]
 TG_NAMES = ["mu", "omega", "alpha", "gamma", "beta", "nu", "lam"]
+RG_NAMES = ["mu", "omega", "beta", "gamma", "xi", "phi", "tau1", "tau2", "sigma_u", "delta_vol", "nu", "lam"]
+RE_NAMES = ["mu", "omega", "beta", "tau1", "tau2", "gamma", "xi", "phi", "d1", "d2", "sigma_u", "delta_vol", "nu", "lam"]
+RE_BOUNDS = [(-0.5, 0.5), (-1.0, 1.0), (0.3, 0.999), (-0.4, 0.2), (-0.2, 0.3), (0.0, 1.0), (-3.0, 3.0), (0.2, 2.0),
+             (-1.0, 1.0), (-0.5, 0.5), (0.05, 3.0), (-0.5, 0.5), (3.0, 20.0), (-0.9, 0.9)]
+RG_BOUNDS = [(-0.5, 0.5), (-1.0, 1.0), (0.0, 0.999), (0.0, 1.0), (-3.0, 3.0), (0.2, 2.0),
+             (-1.0, 1.0), (-0.5, 0.5), (0.05, 3.0), (-0.5, 0.5), (3.0, 20.0), (-0.9, 0.9)]
 TG_BOUNDS = [(-0.5, 0.5), (1e-6, 1.0), (0.0, 0.5), (-0.3, 0.5), (0.0, 0.999), (3.0, 20.0), (-0.9, 0.9)]
 
 VARIANCE_MODELS = [
@@ -196,9 +297,13 @@ VARIANCE_MODELS = [
     ("EGARCH(1,1)", ex.PARAM_NAMES, ex.BOUNDS, {"delta_rv": 0.0, "delta_vol": 0.0}, run_egarch_x, None),
     ("GARCH-X", GJ_NAMES, GJ_BOUNDS, {"gamma": 0.0}, run_gjr_x, gjr_ok),
     ("EGARCH-X", ex.PARAM_NAMES, ex.BOUNDS, {}, run_egarch_x, None),
+    ("Realized GARCH", RG_NAMES, RG_BOUNDS, {"delta_vol": 0.0}, run_realized, realized_ok),
+    ("Realized EGARCH", RE_NAMES, RE_BOUNDS, {"delta_vol": 0.0}, run_realized_e, None),
+    ("Realized EGARCH-X", RE_NAMES, RE_BOUNDS, {}, run_realized_e, None),
 ]
+JOINT = {"Realized GARCH": realized_joint, "Realized EGARCH": realized_e_joint, "Realized EGARCH-X": realized_e_joint}
 SYM, SKEW = "t", "skew-t"
-MODELS = [Model(v, dist, names, bounds, {**fixed, **dfix}, run, check)
+MODELS = [Model(v, dist, names, bounds, {**fixed, **dfix}, run, check, JOINT.get(v))
           for v, names, bounds, fixed, run, check in VARIANCE_MODELS
           for dist, dfix in ((SYM, {"lam": 0.0}), (SKEW, {}))]
 MODELS.append(Model("EGARCH-X nu_t", SYM, nt.PARAM_NAMES, nt.BOUNDS, {}, run_egarch_nu_t))
@@ -255,13 +360,16 @@ def in_sample_table(df):
     T = len(d.r)
     print(f"\n=== A. In sample: {ex.TICKER} {d.dates[0].date()} .. {d.dates[-1].date()}, T = {T} ===")
     fits = fit_all(d)
-    rows = [{"model": m.name, "k": m.k, "log L": -fits[m.name].fun,
-             "AIC": 2 * m.k + 2 * fits[m.name].fun, "BIC": m.k * math.log(T) + 2 * fits[m.name].fun}
-            for m in MODELS]
+    rows = []
+    for m in MODELS:
+        ll = m.return_loglik(fits[m.name].x, d)
+        rows.append({"model": m.name, "k": m.k, "log L": ll, "AIC": 2 * m.k - 2 * ll, "BIC": m.k * math.log(T) - 2 * ll})
     tab = pd.DataFrame(rows).set_index("model")
     tab["ΔAIC"] = tab["AIC"] - tab["AIC"].min()
     tab["ΔBIC"] = tab["BIC"] - tab["BIC"].min()
-    tab["p LR lam=0"] = pd.Series(lr_skew_pvalues(tab["log L"].to_dict()))
+    tab["p LR lam=0"] = pd.Series(lr_skew_pvalues({n: -f.fun for n, f in fits.items()}))
+    print("log L: log likelihood of the returns; Realized GARCH is estimated on the joint likelihood and its k includes")
+    print("the measurement equation, so its AIC and BIC are conservative.")
     print()
     with pd.option_context("display.width", 200):
         print(tab.round({"log L": 2, "AIC": 2, "BIC": 2, "ΔAIC": 2, "ΔBIC": 2, "p LR lam=0": 4}).to_string())
@@ -296,6 +404,7 @@ def out_of_sample(df, refit_years=REFIT_YEARS):
         fits = fit_all(full.head(n_is))
         if first_fits is None:
             first_fits, first_n = fits, n_is
+            first_ll = {m.name: m.return_loglik(fits[m.name].x, full.head(n_is)) for m in MODELS}
         for m in MODELS:
             x = fits[m.name].x
             ll, s2, nu, lam = (v[n_is:n_end] for v in m.path(x, full))
@@ -319,8 +428,7 @@ def out_of_sample(df, refit_years=REFIT_YEARS):
         for a in (0.01, 0.05):
             hits = r < var_quantile(mu, s2, nu, lam, a)
             out[a] = (ex.kupiec(hits, a), ex.christoffersen(hits, a))
-        res = first_fits[m.name]
-        rows.append({"model": m.name, "k": m.k, "in-sample BIC": m.k * math.log(first_n) + 2 * res.fun,
+        rows.append({"model": m.name, "k": m.k, "in-sample BIC": m.k * math.log(first_n) - 2 * first_ll[m.name],
                      "log score": ll.sum(), "QLIKE": np.mean(ratio - np.log(ratio) - 1),
                      "VaR1% hits": 100 * out[0.01][0][0], "p Kupiec 1%": out[0.01][0][1],
                      "p indep. 1%": out[0.01][1][0], "p cond. cov. 1%": out[0.01][1][1],
