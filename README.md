@@ -25,6 +25,10 @@ log-score points to each model. In sample (2019-2020), skewness is clearly negat
 LR test against the symmetric t: 23.6, p = 1.2e-6). Volume adds nothing to Realized EGARCH, and time-varying
 degrees of freedom add nothing over a constant nu.
 
+![GARCH models out of sample](garch_comparison.png)
+
+*Out-of-sample log-score gain and VaR breach rates of every model, with t and skewed t innovations.*
+
 ## How it was done
 
 ```
@@ -41,16 +45,8 @@ ln s2_t = omega + beta ln s2_{t-1} + alpha (|z_{t-1}| - E|z|) + gamma z_{t-1} + 
 
 ## More
 
-- [DETAILS.md](DETAILS.md): the files, every estimate, the full comparison with VaR breaches, charts and references
-
-## Quick start
-
-```bash
-pip install -r requirements.txt
-python egarch_x_skewt.py                       # main model, about 10 s
-python compare_garch.py                        # all models in and out of sample, about 20 min with yearly refits
-pytest
-```
+- [DETAILS.md](DETAILS.md): how to install and run it, the files, every estimate, the full comparison with VaR
+  breaches, charts and references
 
 ## Data and licence
 
