@@ -18,13 +18,14 @@ data/, output/   downloads and your own reports, not in git
 | Module | Contents |
 |---|---|
 | `skewt.py` | Hansen's skewed t: density, quantile, average loss in the tail of a long and of a short position |
-| `filters.py` | Variance filters: GARCH and GJR, EGARCH-X with moving skewness, Realized EGARCH |
+| `events.py`, `usda_reports.csv` | The calendar: report days, days since the last close, the next session of each market |
+| `filters.py` | Variance filters: GARCH and GJR, EGARCH-X with calendar, robust update and moving skewness, Realized EGARCH |
 | `models.py` | The list of models with bounds and starting values, and maximum likelihood |
 | `data.py` | 28 markets: pinned closes, Yahoo highs and lows, volatility and trend, model inputs |
 | `forecasts.py` | Forecasts re-estimated every January, and the 60-day rule |
 | `stats.py` | Robust standard errors, Kupiec, Christoffersen, Fissler-Ziegel, Diebold-Mariano |
 | `evaluation.py`, `report.py`, `plotting.py` | Scores, tables and charts of the study |
-| `limits.py` | The manager's report: limits per market and side, risk of the book, cash for margin calls |
+| `limits.py` | The manager's report: limits per market and side, coming reports, risk of the book, cash for margin calls |
 | `backtest.py` | Would the limits of a whole book have held, 2008-2026 |
 | `config.py`, `cli.py` | Shared settings; the `skewrisk` command |
 
@@ -32,8 +33,8 @@ data/, output/   downloads and your own reports, not in git
 
 ```bash
 pip install -e .             # requirements-lock.txt: the tested versions
-skewrisk limits              # about 20 seconds; prints the report and writes two tables to output/
-skewrisk compare             # about 20 minutes on two cores; --cached scores saved forecasts again
+skewrisk limits              # about 40 seconds; prints the report and writes three tables to output/
+skewrisk compare             # about 50 minutes on two cores; --cached scores saved forecasts again
 skewrisk backtest            # about 90 seconds
 pip install -e ".[dev]" && pytest && ruff check .
 ```
@@ -47,7 +48,11 @@ Options of `skewrisk limits`:
 | `--budget 0.5` | largest loss of one market on a bad day, % of capital |
 | `--prices FILE` | your own roll-adjusted closes: dates in the first column, market codes as headers |
 | `--ranges` | adds the daily high-low range from Yahoo in the 19 markets where it is usable, up to the last close |
-| `--out FOLDER` | where the two tables go |
+| `--out FOLDER` | where the tables go: `limits.csv`, `reports.csv`, `book.csv` |
+
+The limits are for the next session of each market, with its reports and the days since the last close. The report then
+lists what is due in the next five weeks on markets of the book: how much lower the limit will be that day than on an
+ordinary one, and how much of it the position would use at today's volatility.
 
 Market codes: CL, CO, HO, XB, QS, NG (energy); GC, SI, HG, PL, PA (metals); C, W, KW, MW, S, SM, BO, RS (grains);
 LC, FC, LH (livestock); SB, QW, KC, CC, QC, CT (softs).
@@ -62,19 +67,44 @@ LC, FC, LH (livestock); SB, QW, KC, CC, QC, CT (softs).
   near zero.
 - **Trend:** the return of the past 252 sessions over its volatility. Strong means above 1 or below -1, no trend means
   between -1/3 and 1/3.
+- **USDA reports:** `usda_reports.csv` lists WASDE (published with Crop Production) and Grain Stocks from 1995 to December
+  2027. They count for corn, wheat, soybeans and products, canola and cotton.
+  - Sources: the [NASS list of briefings](https://www.nass.usda.gov/newsroom/executive-briefings) for 2011-2026, the
+    [USDA archive](https://esmis.nal.usda.gov/publication/world-agricultural-supply-and-demand-estimates) before (its file
+    names as collected in [cornstudy](https://github.com/ThryB64/cornstudy), about 40 of them checked against the reports
+    and two corrected) and the [federal schedule](https://www.whitehouse.gov/wp-content/uploads/2026/10/FY2027-PFEI.pdf) for 2027.
+  - Grain Stocks come out on the last business day of March, June and September and with the January WASDE. All 48 dates
+    found in USDA sources (2008-2027) fit this rule, so it also fills 1995-2007.
+  - Six WASDE months without a confirmed date are left out: February, March and August 1995, March 1996, April 2000 and
+    March 2006. In October 2013, January 2019 and October 2025 the government was closed and there was no report.
+  - Check on prices: on Grain Stocks days the squared move of corn is 3 to 7 times the usual one in every period since 1995,
+    and about the usual one the day before.
+- **EIA reports:** petroleum on Wednesday, on Thursday if the week starts with a holiday; gas storage on Thursday since May
+  2002, on Friday after a holiday on Tuesday or Wednesday, on Wednesday if Thursday is one. The rule gives every exception in
+  the [schedules](https://ir.eia.gov/ngs/schedule.html) seen for 2016-2027 except four, which are listed in `events.py`.
 
 ## Model
 
-Hansen's paper lets the shape of the density move with past information. Here the skewness moves with the trend:
-`lam` is the skewness without a trend and `l_trend` the effect of the trend. A negative `l_trend` makes the left tail longer
-after a rise and the right tail longer after a fall, so the tail grows against the trend.
+The equations are in the [README](README.md#how-it-was-done). Three things set the limits apart from a plain EGARCH:
 
-The variance is an EGARCH, plus the range (`x_rv`) in the EGARCH-X. Volume, used in the earlier SPY version, is left out: it
-added nothing there, and futures volume jumps between contracts. The limit of a position is the expected shortfall of its own
-side: the left tail for a long, the right tail for a short.
+- **Skewness that follows the trend.** Hansen's paper lets the shape of the density move with past information. `lam` is the
+  skewness without a trend and `l_trend` the effect of the trend. A negative `l_trend` makes the left tail longer after a
+  rise and the right tail longer after a fall, so the tail grows against the trend.
+- **The calendar.** `c_t` adds to the log variance of session t what is known the evening before: `d_gap` times the log of
+  the days since the last close, and one effect each for WASDE, WASDE with crop surveys (August to November), Grain Stocks
+  and the EIA report. It acts on that session only. The shock is measured against the raised variance, so a normal move on
+  a report day does not raise the volatility of the days that follow.
+- **The robust update.** An EGARCH lets the log variance grow with the size of the shock without a bound, so one outlier can
+  multiply tomorrow's volatility. Here the news is the score of the density, as in the Beta-skew-t-EGARCH of Harvey and
+  Sucarrat (2014), with Hansen's parametrization: quadratic for ordinary shocks, capped at `nu` for extreme ones.
+
+In the EGARCH-X the range (`x_rv`) enters too. Volume, used in the earlier SPY version, is left out: it added nothing there,
+and futures volume jumps between contracts. The limit of a position is the expected shortfall of its own side: the left tail
+for a long, the right tail for a short.
 
 Estimation is by maximum likelihood on an expanding window from 1990: differential evolution in the first year, then a
-local search every January from two starting points.
+local search every January from two starting points. The effects of the calendar enter in a local search from the result of
+the evolution; a report that never falls on a session of a market keeps an effect of zero.
 
 ## Results
 
@@ -92,22 +122,60 @@ local search every January from two starting points.
 | GJR-GARCH, skewed t | 2.67% / 2.57% | 1.01 / 0.98 | 5 / 8 | 5.1 / 7.8 | +160 |
 | EGARCH, t | 2.73% / 2.53% | 1.01 / 0.98 | 11 / 8 | 5.0 / 7.5 | +134 |
 | EGARCH, skewed t | 2.68% / 2.59% | 1.01 / 0.98 | 7 / 8 | 5.1 / 8.0 | +245 |
-| **EGARCH, skewed t, skewness follows the trend** | 2.68% / 2.60% | 1.01 / 0.98 | 5 / 8 | **5.2 / 8.1** | **+328** |
+| EGARCH, skewed t, skewness follows the trend | 2.68% / 2.60% | 1.01 / 0.98 | 5 / 8 | 5.2 / 8.1 | +328 |
+| ... with the robust update | 2.65% / 2.58% | 1.01 / 0.99 | 5 / 8 | 5.4 / 8.4 | +429 |
+| ... with the calendar | 2.68% / 2.59% | 1.01 / 0.98 | 7 / 8 | 6.3 / 8.9 | +978 |
+| **... with both: the market model** | 2.65% / 2.58% | 1.01 / 0.98 | 6 / 7 | **6.5 / 9.2** | **+1099** |
 
 - **The GARCH variance does most of the work.** Any member of the family lowers the loss of the limits by 3 to 4%.
+- **The calendar comes second.** It brings the gain to 4.7% for longs and 4.0% for shorts: +650 log points (t = 7.6; +358 in
+  2005-2015, +292 in 2016-2026), FZ0 t = 4.6 and 4.2.
+- **The robust update adds a little everywhere:** +102 log points without the calendar (t = 5.2), FZ0 t = 2.8 and 2.5.
+- **Both together** gain 772 log points over the model without them (t = 8.8) and lead in 23 of 28 markets: corn +157,
+  soybeans +107, natural gas +84, Chicago wheat +70. The five that lose, gasoil most, lose at most 5 points.
 - **Hansen's skewness adds to it.** Against the symmetric t: +111 log points (t = 5.4), FZ0 t = 3.0 for longs and 2.1 for shorts.
 - **Following the trend adds more to the density than to the limits:** +82 log points over constant skewness (t = 5.0), but
   the limit loss improves only for longs, and barely (t = 2.0, p = 0.048; shorts p = 0.88).
 - **Correct on average is not accurate.** The rule with the market's own past tail is never rejected on coverage, because its
-  multiple is set to be right on average. The model still beats it clearly (DM t = 6.1 and 9.2): it knows when.
+  multiple is set to be right on average. The model still beats it clearly (DM t = 8.0 and 10.7): it knows when.
 
 ![Model comparison](figures/model_comparison.png)
 
+### Report days
+
+Long and short positions together. "Days" counts one market on one day.
+
+| Kind of day | Days | Beyond the limit: 60-day rule | model without the calendar | market model |
+|---|---|---|---|---|
+| Grain Stocks | 783 | 12.6% | 13.2% | **3.1%** |
+| WASDE with crop surveys, August to November | 738 | 6.4% | 6.4% | **1.6%** |
+| other WASDE | 1,359 | 2.8% | 3.0% | 2.8% |
+| EIA gas storage | 1,123 | 3.0% | 3.1% | 1.8% |
+| EIA petroleum | 5,354 | 3.0% | 2.6% | 2.1% |
+| after a weekend or holiday | 32,799 | 3.4% | 3.3% | **2.5%** |
+| other days | 106,342 | 2.5% | 2.3% | 2.7% |
+
+![Report days](figures/report_days.png)
+
+- **Grain Stocks is the most dangerous day of the calendar.** The rule fails on 24% of these days in corn, 16% in soybeans and
+  Chicago wheat, 14% in Kansas wheat and soybean meal; the market model on 5%, 2%, 6%, 4% and 3%. Boos (2024) finds the same
+  order of reports for the variance of corn, soybeans and wheat.
+- **How much lower the limit is, against an ordinary day:** Grain Stocks 60% in corn, 52% in soybeans, 45% in Chicago wheat;
+  WASDE with crop surveys 48% in corn and soybeans; a Monday 15% in corn, 24% in natural gas; the EIA report 18% in natural
+  gas, 7% in WTI. A WASDE outside the survey months moves little on its own.
+- **The effect is stable.** The squared shock of corn on Grain Stocks days was 6.5 times the expected one in 2005-2010, 8.2 times
+  in 2011-2018 and 6.7 times in 2019-2026.
+- **Part of the fat tails of crops was the calendar.** Once it is known, the degrees of freedom of corn rise from 8 to 15, of
+  soybeans from 8 to 11 and of Chicago wheat from 15 to 19.
+- **On ordinary days the model allows slightly larger positions** than the one without the calendar, which spread the risk
+  of the report days over all days.
+- **On the days of the crop surveys and the EIA reports the limits are now on the careful side.**
+
 ### The daily range, 19 markets
 
-EGARCH-X with trend-driven skewness is the best model where ranges exist: +136 log points over the same model without the
-range (t = 5.4), lower limit loss for longs (t = 3.4), not significant for shorts (p = 0.12). `skewrisk limits --ranges`
-uses it. The default uses closes only, because the gain in the limits is small (0.3%) and depends on Yahoo's bars.
+The range adds 128 log points to the market model (t = 5.3) and lowers the loss of the limits by 0.3% for longs (t = 3.5) and
+0.2% for shorts (t = 2.1). `skewrisk limits --ranges` uses it. The default uses closes only, because the gain in the limits is
+small and depends on Yahoo's bars.
 
 ### Tails and the trend
 
@@ -122,10 +190,10 @@ Days per 1000 with a move beyond three 60-day volatilities:
 | metals | 15.3 | 5.1 | 6.3 | 5.6 | 3.6 | 7.9 |
 | livestock | 4.2 | 3.5 | 12.5 | 1.6 | 2.4 | 6.3 |
 
-`l_trend` is negative in 26 of 28 markets and beyond two robust standard errors in 18, most clearly in gold, soybean oil,
-cocoa and soybean meal. For stocks the link from past gains to negative skewness is known (Chen, Hong and Stein 2001).
+`l_trend` is negative in 26 of 28 markets and beyond two robust standard errors in 18, most clearly in gold, silver, soybean
+oil and London cocoa. For stocks the link from past gains to negative skewness is known (Chen, Hong and Stein 2001).
 
-For a position that follows a strong trend the model's limit still fails on 3.0% of days instead of 2.5%. Strong
+For a position that follows a strong trend the model's limit still fails on 2.9% of days instead of 2.5%. Strong
 trends make both tails heavier, and the model moves only the skewness.
 
 ### Whole books, 2008 to July 2026
@@ -153,6 +221,22 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 
 ## Tried and dropped
 
+- **A calendar for the whole book.** Estimated on the book's own P&L, a weekend and Grain Stocks have clear effects, but the
+  limits of the two books are no better (DM t = 0.2 and -0.7 against the GARCH without it). A book of 27 markets dilutes one
+  report; a book of crops would not, see Limitations.
+- **US payroll days for gold and silver:** +7 log points together (t = 1.7).
+- **Quick tests,** with parameters re-estimated every second year and against a model estimated the same way:
+  - Seasons in the variance (two waves a year): -9 log points over 28 markets. They help only in natural gas, lean hogs and
+    some crops.
+  - News from outside the market: the VIX, or large moves in the same sector or in all other commodities. Close to zero on
+    the 19 markets tested.
+  - Two components of volatility, one slow and one fast: large gains and losses by market, unstable estimates.
+  - A variance that rises with the strength of the trend: +33 log points (t = 1.6), and positions with the trend still fail
+    almost as often.
+- **Correcting the tail with the market's own past breaches.** Coverage becomes right in every market, the limits less accurate
+  (DM t = -3.1 for longs, -2.3 for shorts). In energy futures Zhang, Gong and Xue (2023) find gains from a similar correction.
+- **The average of the limits of the EGARCH and the GJR-GARCH** was slightly better than the EGARCH alone (DM t = 3.2 and 3.5,
+  before the calendar). Left out to keep one model per market.
 - **Skewness that follows the last shock.** In soybeans one parameter raised the in-sample log likelihood by 23 points. Out of
   sample it loses 16 points over 28 markets. It was tested together with the trend, so the trend is the better of two tries.
 - **A joint model of the book** from the market models and the past ranks of their shocks. No more accurate than the 60-day
@@ -164,20 +248,28 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 
 ## What this means for a portfolio manager
 
-1. **Do not size a long in a strong rally from volatility alone.** Large drops are twice as frequent there. The model cuts the
+1. **Look at the report calendar before the size.** A crop position that is within its limit today can use one and a half times
+   the limit on the day of a report. The report shows it five weeks ahead.
+2. **Do not size a long in a strong rally from volatility alone.** Large drops are twice as frequent there. The model cuts the
    long limit more than the short one; the volatility rule treats both alike.
-2. **Use the model for limits, not for sizing.** In
+3. **Use the model for limits, not for sizing.** In
    [commodity-vol-targeting](https://github.com/piotr-malysz/commodity-vol-targeting) fast GARCH forecasts made a trend portfolio worse:
    size with a slow volatility and let these limits cap the position.
-3. **Watch the gap to the rule.** Where volatility has just jumped (coffee in July 2026) the model allows 40% less than the
-   60-day rule; where it has calmed down (natural gas) about a quarter more.
-4. **For the book as a whole the 60-day rule on today's positions is a fair first check.** The report prints both.
-5. **Keep more cash than the 99% figure.** It excludes initial margin and fell short more often than it should.
+4. **Watch the gap to the rule.** Where volatility has just jumped (coffee in July 2026) the model allows about half of what the
+   60-day rule does; where it has calmed down (natural gas) 15% more, even for a Monday.
+5. **For the book as a whole the 60-day rule on today's positions is a fair first check.** The report prints both.
+6. **Keep more cash than the 99% figure.** It excludes initial margin and fell short more often than it should.
 
 ## Limitations
 
-- **The main model was chosen after seeing the comparison.** It leads on the log score in both halves of the sample, but no
-  untouched holdout remains.
+- **The main model was chosen after seeing the comparison.** The calendar and the robust update were picked in December 2026
+  from about a dozen ideas. They lead in both halves of the sample with t near 9, but no untouched holdout remains.
+- **The report dates need care.** `usda_reports.csv` ends in December 2027; `skewrisk limits` says so when it runs out. The
+  USDA [asked for comments](https://public-inspection.federalregister.gov/2026-25483.pdf) in December 2026 on moving the March,
+  June and September Grain Stocks to the Crop Production days of April, July and October. If it does, change the file.
+- **The bad day of the book does not know the calendar.** A book concentrated in crops loses more on a report day than it says;
+  the list of coming reports shows by how much each limit falls.
+- **One effect per report for all years.** Surprises differ, and options may know more about the next one.
 - **Prices end on 10 July 2026**, and the report is only as current as the closes it is given.
 - **Front contracts only.** Deferred contracts usually move less, so limits for them are cautious.
 - **Log returns are read as percentage moves.** For a 10% move the difference is about half a point.
@@ -187,6 +279,7 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 
 ## References
 
+- Boos D. (2024), Risky times: seasonality and event risk of commodities, Journal of Futures Markets 44(5), 767-783.
 - Chen J., Hong H., Stein J. C. (2001), Forecasting crashes: trading volume, past returns, and conditional skewness in stock
   prices, Journal of Financial Economics 61(3), 345-381.
 - Christoffersen P. F. (1998), Evaluating interval forecasts, International Economic Review 39(4), 841-862.
@@ -203,9 +296,13 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 - Hansen B. E. (1994), Autoregressive conditional density estimation, International Economic Review 35(3), 705-730.
 - Hansen P. R., Huang Z. (2016), Exponential GARCH modeling with realized measures of volatility, Journal of Business and
   Economic Statistics 34(2), 269-287.
+- Harvey A., Sucarrat G. (2014), EGARCH models with fat tails, skewness and leverage, Computational Statistics and Data
+  Analysis 76, 320-338.
 - Harvey C. R., Siddique A. (1999), Autoregressive conditional skewness, Journal of Financial and Quantitative Analysis 34(4),
   465-487.
 - Kupiec P. H. (1995), Techniques for verifying the accuracy of risk measurement models, Journal of Derivatives 3(2), 73-84.
 - Nelson D. B. (1991), Conditional heteroskedasticity in asset returns: a new approach, Econometrica 59(2), 347-370.
 - Patton A. J., Ziegel J. F., Chen R. (2019), Dynamic semiparametric models for expected shortfall (and Value-at-Risk), Journal
   of Econometrics 211(2), 388-413.
+- Zhang N., Gong Y., Xue X. (2023), Less disagreement, better forecasts: adjusted risk measures in the energy futures market,
+  Journal of Futures Markets 43(10), 1332-1372.
