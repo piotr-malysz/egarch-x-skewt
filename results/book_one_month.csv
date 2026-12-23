@@ -1,0 +1,5 @@
+book,forecast,windows,"95% cash too small, %","99% cash too small, %",average cash 99%
+trend-following,rule,222,10.3604,1.8018,11.0601
+trend-following,model,222,7.2072,2.2523,12.1103
+long-only,rule,222,11.2613,4.0541,15.8381
+long-only,model,222,9.4595,3.1532,17.0032

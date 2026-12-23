@@ -1,0 +1,13 @@
+position,model,breaches %,loss / ES on breach
+with a strong trend,"60-day volatility, normal tail",3.5100,1.1551
+with a strong trend,"60-day volatility, own past tail",3.1302,1.0507
+with a strong trend,EGARCH / skewed t,3.2112,1.0202
+with a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",3.0319,1.0086
+against a strong trend,"60-day volatility, normal tail",3.1476,1.0987
+against a strong trend,"60-day volatility, own past tail",2.7255,1.0202
+against a strong trend,EGARCH / skewed t,2.6252,0.9792
+against a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.8373,0.9898
+no strong trend,"60-day volatility, normal tail",2.5694,1.0888
+no strong trend,"60-day volatility, own past tail",2.2180,1.0002
+no strong trend,EGARCH / skewed t,2.4846,0.9937
+no strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.4820,0.9931
