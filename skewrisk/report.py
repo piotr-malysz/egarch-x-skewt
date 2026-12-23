@@ -9,7 +9,7 @@ from . import plotting
 from .config import FIGURES_DIR, FIRST_YEAR, RESULTS_DIR
 from .data import MARKETS
 from .forecasts import RULE, RULE_TAIL
-from .models import MARKET_MODEL, MARKET_MODEL_X, SHOCK_SKEW, SKEW, SYM
+from .models import CALENDAR, MARKET_MODEL, MARKET_MODEL_X, SHOCK_SKEW, SKEW, SYM, TREND_MODEL, TREND_SKEW
 
 
 def _cell(v, digits):
@@ -32,19 +32,23 @@ def write(forecasts, params, returns):
     ranged = [c for c in forecasts if MARKET_MODEL_X in forecasts[c]]
     moves = ev.shocks(returns)
     const = f"EGARCH / {SKEW}"
-    pairs = [(const, f"EGARCH / {SYM}"), (MARKET_MODEL, const), (f"EGARCH / {SHOCK_SKEW}", const), (MARKET_MODEL, RULE),
-             (MARKET_MODEL, RULE_TAIL)]
+    pairs = [(const, f"EGARCH / {SYM}"), (TREND_MODEL, const), (f"EGARCH / {SHOCK_SKEW}", const),
+             (f"Robust EGARCH / {TREND_SKEW}", TREND_MODEL), (f"EGARCH + calendar / {TREND_SKEW}", TREND_MODEL),
+             (MARKET_MODEL, TREND_MODEL), (MARKET_MODEL, RULE), (MARKET_MODEL, RULE_TAIL)]
     tests = [ev.compare(scores, forecasts, a, b) for a, b in pairs]
     tests.append(ev.compare(scores, forecasts, MARKET_MODEL_X, MARKET_MODEL, ranged))
     par = pd.DataFrame({MARKETS[c].name: p[MARKET_MODEL] for c, p in params.items()}).T
-    par = par.drop(columns=["delta_rv", "l_shock"])
-    par["robust t of l_trend"] = [ev.trend_effect_t(returns[c], p[MARKET_MODEL]) for c, p in params.items()]
+    par = par.drop(columns=["delta_rv", "l_shock"]).replace(dict.fromkeys(CALENDAR, {0.0: np.nan}))
+    par["robust t of l_trend"] = [ev.effect_t(c, returns[c], p[MARKET_MODEL])[0] for c, p in params.items()]
+    by_day, stocks = ev.limits_by_day(scores, returns, [RULE, TREND_MODEL, MARKET_MODEL])
     tables = {
         "model_scores": ev.summarize(scores, forecasts).rename_axis("model"),
         "model_scores_range": ev.summarize(scores, forecasts, ranged).rename_axis("model"),
         "tests": pd.DataFrame(tests).set_index("model"),
         "trend_tails": ev.trend_tails(moves).rename_axis("sample"),
-        "limits_by_trend": ev.limits_by_trend(scores, moves, [RULE, RULE_TAIL, const, MARKET_MODEL]),
+        "limits_by_trend": ev.limits_by_trend(scores, moves, [RULE, RULE_TAIL, const, TREND_MODEL, MARKET_MODEL]),
+        "limits_by_day": by_day,
+        "grain_stocks_days": stocks,
         "parameters": par.rename_axis("market"),
     }
     RESULTS_DIR.mkdir(exist_ok=True)
@@ -52,6 +56,7 @@ def write(forecasts, params, returns):
     for name, t in tables.items():
         t.to_csv(RESULTS_DIR / f"{name}.csv", float_format="%.4f")
     plotting.tails_by_trend(tables["trend_tails"], tables["limits_by_trend"], FIGURES_DIR / "tails_by_trend.png")
+    plotting.report_days(by_day, stocks, FIGURES_DIR / "report_days.png")
     plotting.model_comparison(tables["model_scores"], FIGURES_DIR / "model_comparison.png")
     n = sum(len(f[MARKET_MODEL]) for f in forecasts.values())
     text = _summary(tables, ev.trend_tail_ratio(moves), n, len(ranged), returns.index[-1].date())
@@ -97,7 +102,19 @@ Large drops after a strong rise against no trend: {times:.2f} times as many, 90 
 
 {markdown(t["limits_by_trend"], {"loss / ES on breach": 3})}
 
+## Limits by kind of day
+
+Long and short positions together; one day of one market counts once in `days`.
+
+{markdown(t["limits_by_day"], {"loss / ES on breach": 3})}
+
+## Days of Grain Stocks, by market
+
+{markdown(t["grain_stocks_days"], {"loss / ES on breach": 3})}
+
 ## Parameters of the market model, whole sample
+
+`d_`: ln variance added by an entry of the calendar; `d_gap` is multiplied by ln of the days since the last close.
 
 {markdown(par, dict.fromkeys(par, 3))}
 """

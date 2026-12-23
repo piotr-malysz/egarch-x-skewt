@@ -21,12 +21,12 @@ def forecast_years(dates, first=FIRST_YEAR):
     return [y for y in range(first, dates[-1].year + 1) if (dates < f"{y}-01-01").sum() >= MIN_OBS]
 
 
-def _walk_forward(model, r, ranges):
+def _walk_forward(model, code, r, ranges):
     """Forecasts of one model for one market, and its parameters estimated on the whole sample."""
-    whole = build_data(r, ranges)
+    whole = build_data(r, ranges, code=code)
     parts, q = [], None
     for y in forecast_years(whole.dates):
-        d = build_data(r, ranges, f"{y}-01-01") if model.needs_range else whole
+        d = build_data(r, ranges, f"{y}-01-01", code) if model.needs_range else whole
         n, stop = int((d.dates < f"{y}-01-01").sum()), int((d.dates < f"{y + 1}-01-01").sum())
         if stop == n:
             continue
@@ -41,7 +41,7 @@ def forecast_market(job):
     """Every model for one market; models with a range only where ``ranges`` is given."""
     code, r, ranges = job
     models = [m for m in MODELS.values() if ranges is not None or not m.needs_range]
-    out = {m.name: _walk_forward(m, r, ranges) for m in models}
+    out = {m.name: _walk_forward(m, code, r, ranges) for m in models}
     return code, {n: v[0] for n, v in out.items()}, {n: v[1] for n, v in out.items()}
 
 

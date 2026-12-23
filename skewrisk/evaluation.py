@@ -1,7 +1,8 @@
-"""How well the limits held: by model, against the 60-day rule, and by the trend of the past year."""
+"""How well the limits held: by model, against the 60-day rule, by the trend of the past year and by the calendar."""
 import numpy as np
 import pandas as pd
 
+from . import events
 from .config import ALPHA, SIDES
 from .data import MARKETS, SECTORS, build_data, ewma_volatility, past_year_trend
 from .forecasts import RULE, RULE_TAIL, model_tails, rule_tails
@@ -16,6 +17,9 @@ PERIODS = {"1991-2026": slice(None), "1991-2004": slice(None, "2004"), "2005-201
 RISE, FLAT, FALL = "after a strong rise", "no trend", "after a strong fall"
 STATES = {RISE: lambda t: t > 1, FLAT: lambda t: t.abs() <= 1 / 3, FALL: lambda t: t < -1}
 WITH, AGAINST, NEUTRAL = "with a strong trend", "against a strong trend", "no strong trend"
+STOCKS, SURVEY, WASDE, GAS, OIL, BREAK, PLAIN = (
+    "Grain Stocks", "WASDE with crop survey, Aug-Nov", "other WASDE", "EIA gas storage", "EIA petroleum",
+    "after a weekend or holiday", "other days")
 
 
 def daily_scores(forecasts, returns):
@@ -137,9 +141,38 @@ def limits_by_trend(scores, d, models):
     return pd.DataFrame.from_dict(table, orient="index").rename_axis(["position", "model"])
 
 
-def trend_effect_t(r, params):
-    """Robust t-statistic of l_trend at the whole-sample estimate of the market model."""
-    m, d = MODELS[MARKET_MODEL], build_data(r)
+def kind_of_day(code, sessions):
+    """What the calendar holds for each session of one market; the first match of the list above counts."""
+    e = events.effects(code, sessions)
+    eia = GAS if code in events.GAS else OIL
+    names = np.select([e.grain_stocks > 0, e.crop_survey > 0, e.wasde > 0, e.eia > 0, e.gap > 0],
+                      [STOCKS, SURVEY, WASDE, eia, BREAK], PLAIN)
+    return pd.Series(names, e.index)
+
+
+def limits_by_day(scores, returns, models):
+    """How the limits held on report days, after a break and on other days; long and short positions together.
+
+    Two tables: by kind of day for all markets, and for the days of Grain Stocks by market."""
+    kinds = pd.concat({c: kind_of_day(c, returns[c].dropna().index) for c in scores.market.unique()})
+    s = scores[scores.model.isin(models)]
+    day = kinds.reindex(pd.MultiIndex.from_frame(s[["market", "date"]])).to_numpy()
+
+    def table(s, by, order):
+        rows = {(k, n): {"days": len(g) // len(SIDES), **_breaches(g)} for (k, n), g in s.groupby([by, "model"])}
+        return pd.DataFrame.from_dict({(k, n): rows[k, n] for k in order for n in models if (k, n) in rows},
+                                      orient="index")
+
+    s = s.assign(day=day, name=s.market.map(lambda c: MARKETS[c].name))
+    stocks = s[s.day == STOCKS]
+    worst = stocks[stocks.model == models[0]].groupby("name").hit.mean().sort_values(ascending=False).index
+    return (table(s, "day", (STOCKS, SURVEY, WASDE, GAS, OIL, BREAK, PLAIN)).rename_axis(["day", "model"]),
+            table(stocks, "name", worst).rename_axis(["market", "model"]))
+
+
+def effect_t(code, r, params, names=("l_trend",)):
+    """Robust t-statistics at the whole-sample estimate of the market model."""
+    m, d = MODELS[MARKET_MODEL], build_data(r, code=code)
     q = params.to_numpy()[m.free]
-    se = robust_standard_errors(lambda v: m.nll(v, d), lambda v: m.path(v, d)[0], q, m.bounds)
-    return q[-1] / se[-1]
+    se = robust_standard_errors(lambda v: m.nll(v, d), lambda v: m.path(v, d)[0], q, m.bounds_for(d))
+    return [q[k] / se[k] for k in ([m.params[i] for i in m.free].index(n) for n in names)]

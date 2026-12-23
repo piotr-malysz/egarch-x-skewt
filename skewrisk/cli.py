@@ -20,9 +20,9 @@ def cmd_limits(args):
     if missing:
         raise ValueError(f"no prices for {', '.join(missing)}")
     ranges = data.load_ranges(returns, until=returns.index[-1]) if args.ranges else None
-    table, _, parts, text = limits.report(returns, book, args.limit, args.budget, ranges)
-    limits.save(table, parts, args.out)
-    print(f"{text}\nSaved: {args.out}/limits.csv, {args.out}/book.csv")
+    tables, _, text = limits.report(returns, book, args.limit, args.budget, ranges)
+    limits.save(tables, args.out)
+    print(f"{text}\nSaved: " + ", ".join(f"{args.out}/{name}.csv" for name in tables))
 
 
 def cmd_compare(args):
@@ -63,7 +63,7 @@ def parser():
     p.add_argument("--prices", help="your own CSV of roll-adjusted closes instead of the pinned file")
     p.add_argument("--ranges", action="store_true",
                    help="add the daily high and low from Yahoo where they are usable (19 markets)")
-    p.add_argument("--out", default=str(OUTPUT_DIR), help="folder for the two tables (default: output, not in git)")
+    p.add_argument("--out", default=str(OUTPUT_DIR), help="folder for the tables (default: output, not in git)")
     p.set_defaults(func=cmd_limits)
 
     p = sub.add_parser("compare", help="walk-forward comparison of all models with the 60-day rule (about 20 minutes)")

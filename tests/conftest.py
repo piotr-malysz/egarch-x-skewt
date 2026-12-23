@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from skewrisk.data import ModelData
+from skewrisk.events import EFFECTS
 from skewrisk.filters import LAM_MAX
 from skewrisk.skewt import skewt_e_abs, skewt_ppf
 
@@ -29,7 +30,8 @@ def sample(n=6000):
         r[t] = mu + np.exp(0.5 * ln) * z
         ln = omega + beta * ln + alpha * (abs(z) - eaz) + gamma * z + d_rv * x_rv[t]
         lam = LAM_MAX * np.tanh(np.arctanh(lam0 / LAM_MAX) + l_trend * trend[t])
-    return ModelData(pd.bdate_range("1990-01-01", periods=n), r, x_rv, np.ones(n, bool), trend, 1.0)
+    return ModelData(pd.bdate_range("1990-01-01", periods=n), r, x_rv, np.ones(n, bool), trend,
+                     np.zeros((n + 1, len(EFFECTS))), 1.0)
 
 
 @pytest.fixture(scope="session")
