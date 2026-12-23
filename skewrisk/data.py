@@ -125,8 +125,8 @@ def fetch_bars(symbol, until=None):
 
 def garman_klass(bars):
     """Garman-Klass variance of the session, in %^2; missing where the bar is flat or inconsistent."""
-    o, h, lo, c = (bars[k] for k in ("Open", "High", "Low", "Close"))
-    ok = (lo > 0) & (h > lo) & (h >= np.maximum(o, c) * (1 - 1e-9)) & (lo <= np.minimum(o, c) * (1 + 1e-9))
+    o, h, lo, c = (bars[k].where(bars[k] > 0) for k in ("Open", "High", "Low", "Close"))  # crude was negative in 2020
+    ok = (h > lo) & (h >= np.maximum(o, c) * (1 - 1e-9)) & (lo <= np.minimum(o, c) * (1 + 1e-9))
     gk = 0.5 * np.log(h / lo) ** 2 - (2.0 * math.log(2.0) - 1.0) * np.log(c / o) ** 2
     return (1e4 * gk).where(ok & (gk > 0))
 
