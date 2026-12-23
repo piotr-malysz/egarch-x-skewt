@@ -1,4 +1,4 @@
-"""Daily returns of 28 commodity futures and, where a usable high and low exist, a range-based variance.
+"""Daily returns of 28 commodity futures, a range-based variance where usable highs and lows exist, and model inputs.
 
 Returns come from roll-adjusted closes (Artur Sepp's TrendFollowingSystems, pinned commit, SHA-256 checked, not
 redistributed). Highs and lows come from Yahoo's continuous front contracts: their closes jump when the contract rolls,
@@ -14,14 +14,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .config import DATA_DIR, HALFLIFE, MIN_RANGES, START, TREND
+
 SOURCE_COMMIT = "6d886c6aa755ab28354ff99d95e2ed6f3ba872b6"
 SOURCE_URL = ("https://raw.githubusercontent.com/ArturSepp/TrendFollowingSystems/"
               f"{SOURCE_COMMIT}/src/trendfollowing/resources/futures/tf_system_data_prices.csv")
 SOURCE_SHA256 = "454c0292dea4d817526042ff10db9e7b35b6c5c1ebb210f97ca97a449a739ace"
-DATA_DIR = Path("data")
 PRICES = DATA_DIR / "tf_system_data_prices.csv"
-START = "1990-01-01"
-MIN_RANGE = 0.80  # a market gets the range regressor only if at least this share of its sessions has a high above the low
+MIN_RANGE = 0.80  # share of sessions with a high above the low that a market needs before its range is used
 
 
 @dataclass(frozen=True)
@@ -70,6 +70,7 @@ def sha256(path):
 
 
 def download_prices(path=PRICES):
+    """The pinned file of closes; downloaded once, always checked against its hash."""
     path = Path(path)
     if path.exists() and sha256(path) == SOURCE_SHA256:
         return path
@@ -102,18 +103,23 @@ def load_returns(path=None, start=START):
     return r[r.notna().any(axis=1)]
 
 
-def fetch_bars(symbol, refresh=False):
-    """Yahoo daily bars of a continuous contract, stored once in data/ so that a rerun sees the same bars."""
-    path = DATA_DIR / f"yahoo_{symbol.replace('=', '_')}.csv"
-    if refresh or not path.exists():
-        import yfinance as yf
+def fetch_bars(symbol, until=None):
+    """Yahoo daily bars of a continuous contract, kept in data/ so that a rerun sees the same bars.
 
-        raw = yf.Ticker(symbol).history(period="max", auto_adjust=False, actions=False)
-        if raw.empty:
-            raise RuntimeError(f"no Yahoo data for {symbol}")
-        raw.index = raw.index.tz_localize(None).normalize()
-        DATA_DIR.mkdir(exist_ok=True)
-        raw[["Open", "High", "Low", "Close"]].to_csv(path, index_label="Date")
+    They are downloaded again only when they end before ``until``."""
+    path = DATA_DIR / f"yahoo_{symbol.replace('=', '_')}.csv"
+    if path.exists():
+        bars = pd.read_csv(path, index_col="Date", parse_dates=True)
+        if until is None or bars.index[-1] >= pd.Timestamp(until):
+            return bars
+    import yfinance as yf
+
+    raw = yf.Ticker(symbol).history(period="max", auto_adjust=False, actions=False)
+    if raw.empty:
+        raise RuntimeError(f"no Yahoo data for {symbol}")
+    raw.index = raw.index.tz_localize(None).normalize()
+    DATA_DIR.mkdir(exist_ok=True)
+    raw[["Open", "High", "Low", "Close"]].to_csv(path, index_label="Date")
     return pd.read_csv(path, index_col="Date", parse_dates=True)
 
 
@@ -125,13 +131,69 @@ def garman_klass(bars):
     return (1e4 * gk).where(ok & (gk > 0))
 
 
-def load_ranges(codes=None):
-    """Range variance per market (columns: codes with enough usable bars)."""
+def load_ranges(codes=None, until=None):
+    """Range variance per market, only for markets with enough usable bars."""
     out = {}
-    for c in codes if codes is not None else MARKETS:
+    for c in MARKETS if codes is None else codes:
         if MARKETS[c].yahoo is None:
             continue
-        gk = garman_klass(fetch_bars(MARKETS[c].yahoo))
+        gk = garman_klass(fetch_bars(MARKETS[c].yahoo, until))
         if gk.loc["2005":].notna().mean() >= MIN_RANGE:
             out[c] = gk
     return pd.DataFrame(out)
+
+
+def ewma_volatility(r):
+    """60-day EWMA volatility at each close, in % a day; shift by one session to use it as a forecast."""
+    return np.sqrt((r ** 2).ewm(halflife=HALFLIFE, min_periods=HALFLIFE).mean())
+
+
+def last_volatility(x):
+    """The same at the last observation of an array."""
+    x = np.asarray(x, float)
+    w = 0.5 ** (np.arange(len(x))[::-1] / HALFLIFE)
+    return math.sqrt(float(w @ x ** 2 / w.sum()))
+
+
+def past_year_trend(r):
+    """Return of the past 252 sessions over its volatility, known at each close."""
+    past = r.rolling(TREND, min_periods=TREND)
+    return past.sum() / (past.std() * math.sqrt(TREND))
+
+
+@dataclass
+class ModelData:
+    """Model inputs of one market, or of a book."""
+    dates: pd.DatetimeIndex | None
+    r: np.ndarray
+    x_rv: np.ndarray  # centered ln range variance; 0 where the session has no usable range
+    has_rv: np.ndarray
+    trend: np.ndarray
+    s2_init: float
+
+    def head(self, n):
+        dates = None if self.dates is None else self.dates[:n]
+        return ModelData(dates, self.r[:n], self.x_rv[:n], self.has_rv[:n], self.trend[:n], self.s2_init)
+
+
+def build_data(r, ranges=None, center_end=None):
+    """Inputs of one market. The range is centered with sessions before ``center_end`` only, and left out without
+    enough of them."""
+    r = r.dropna()
+    dates, n = r.index, len(r)
+    x, has = np.zeros(n), np.zeros(n, bool)
+    if ranges is not None:
+        ln = np.log(ranges.reindex(dates)).to_numpy()
+        usable = ~np.isnan(ln)
+        train = usable & (dates < pd.Timestamp(center_end)) if center_end else usable
+        if train.sum() >= MIN_RANGES:
+            has, x = usable, np.where(usable, ln - ln[train].mean(), 0.0)
+    trend = past_year_trend(r).fillna(0.0).clip(-3, 3)
+    return ModelData(dates, r.to_numpy(float), x, has, trend.to_numpy(float), float(np.mean(r.to_numpy()[:250] ** 2)))
+
+
+def series_data(x):
+    """Inputs for a plain series without a range or a trend, such as the P&L of a book."""
+    x = np.asarray(x, float)
+    n = len(x)
+    return ModelData(None, x, np.zeros(n), np.zeros(n, bool), np.zeros(n), float(np.mean(x[:250] ** 2)))

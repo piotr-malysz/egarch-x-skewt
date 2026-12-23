@@ -6,26 +6,39 @@ Contents: [Files](#files) · [Usage](#usage) · [Data](#data) · [Model](#model)
 
 ## Files
 
-| File | Contents |
+```
+skewrisk/        the package
+inputs/          example_book.csv: twelve positions in the direction of their 12-month trend
+results/         tables of the study; results/example is the report on the example book
+figures/         charts of the study
+tests/           one file per part of the package
+data/, output/   downloads and your own reports, not in git
+```
+
+| Module | Contents |
 |---|---|
-| `egarch_x_skewt.py` | The model: Hansen's skewed t (density, quantile, tail averages of both sides), the EGARCH-X filter with moving skewness, robust standard errors, Kupiec, Christoffersen, Fissler-Ziegel and Diebold-Mariano |
-| `commodity_data.py` | 28 markets: pinned closes, Yahoo highs and lows, Garman-Klass range variance |
-| `compare_garch.py` | Walk-forward comparison of the GARCH family with the 60-day rule; tables and charts in `results/` |
-| `risk_limits.py` | The manager's report: limits per market and side, risk of the book, cash for margin calls |
-| `book_backtest.py` | Would the limits of a whole book have held, 2008-2026 |
-| `example_book.csv` | Twelve positions in the direction of their 12-month trend |
+| `skewt.py` | Hansen's skewed t: density, quantile, average loss in the tail of a long and of a short position |
+| `filters.py` | Variance filters: GARCH and GJR, EGARCH-X with moving skewness, Realized EGARCH |
+| `models.py` | The list of models with bounds and starting values, and maximum likelihood |
+| `data.py` | 28 markets: pinned closes, Yahoo highs and lows, volatility and trend, model inputs |
+| `forecasts.py` | Forecasts re-estimated every January, and the 60-day rule |
+| `stats.py` | Robust standard errors, Kupiec, Christoffersen, Fissler-Ziegel, Diebold-Mariano |
+| `evaluation.py`, `report.py`, `plotting.py` | Scores, tables and charts of the study |
+| `limits.py` | The manager's report: limits per market and side, risk of the book, cash for margin calls |
+| `backtest.py` | Would the limits of a whole book have held, 2008-2026 |
+| `config.py`, `cli.py` | Shared settings; the `skewrisk` command |
 
 ## Usage
 
 ```bash
-pip install -r requirements.txt     # requirements-lock.txt: the tested versions
-python compare_garch.py             # about 20 minutes on two cores; --cached scores saved forecasts again
-python book_backtest.py             # about 90 seconds
-python risk_limits.py               # about 20 seconds
-pytest
+pip install -e .             # requirements-lock.txt: the tested versions
+skewrisk limits              # about 20 seconds; prints the report and writes two tables to output/
+skewrisk compare             # about 20 minutes on two cores; --cached scores saved forecasts again
+skewrisk backtest            # about 90 seconds
+pip install -e ".[dev]" && pytest && ruff check .
 ```
 
-Options of `risk_limits.py`:
+Options of `skewrisk limits`:
 
 | Option | Meaning |
 |---|---|
@@ -33,7 +46,8 @@ Options of `risk_limits.py`:
 | `--limit 2` | largest loss of the book on a bad day, % of capital |
 | `--budget 0.5` | largest loss of one market on a bad day, % of capital |
 | `--prices FILE` | your own roll-adjusted closes: dates in the first column, market codes as headers |
-| `--ranges` | adds the daily high-low range from Yahoo in the 19 markets where it is usable |
+| `--ranges` | adds the daily high-low range from Yahoo in the 19 markets where it is usable, up to the last close |
+| `--out FOLDER` | where the two tables go |
 
 Market codes: CL, CO, HO, XB, QS, NG (energy); GC, SI, HG, PL, PA (metals); C, W, KW, MW, S, SM, BO, RS (grains);
 LC, FC, LH (livestock); SB, QW, KC, CC, QC, CT (softs).
@@ -87,12 +101,12 @@ local search every January from two starting points.
 - **Correct on average is not accurate.** The rule with the market's own past tail is never rejected on coverage, because its
   multiple is set to be right on average. The model still beats it clearly (DM t = 6.1 and 9.2): it knows when.
 
-![Model comparison](results/model_comparison.png)
+![Model comparison](figures/model_comparison.png)
 
 ### The daily range, 19 markets
 
 EGARCH-X with trend-driven skewness is the best model where ranges exist: +136 log points over the same model without the
-range (t = 5.4), lower limit loss for longs (t = 3.4), not significant for shorts (p = 0.12). `risk_limits.py --ranges`
+range (t = 5.4), lower limit loss for longs (t = 3.4), not significant for shorts (p = 0.12). `skewrisk limits --ranges`
 uses it. The default uses closes only, because the gain in the limits is small (0.3%) and depends on Yahoo's bars.
 
 ### Tails and the trend
@@ -124,6 +138,9 @@ Two books of 27 markets with equal 60-day volatility per market, rebalanced ever
 | Trend-following | GARCH, skewed t | 2.83% | 0.156 | 1.05 | 0.8 |
 | Long-only | 60-day rule | 3.02% | 0.026 | 1.16 | |
 | Long-only | GARCH, skewed t | 2.81% | 0.184 | 1.07 | 2.2 |
+
+In the long-only book the rule's breaches also come in clusters (Christoffersen independence test, p = 0.005); the model's
+do not (p = 0.87). In the trend book neither clusters clearly (p = 0.09 and 0.12).
 
 Cash for margin calls: the worst point of the next 21 sessions, 222 windows. The rule here is the usual end-of-month VaR.
 

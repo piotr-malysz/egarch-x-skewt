@@ -1,6 +1,6 @@
 # Results
 
-Written by `python compare_garch.py`. Forecasts one session ahead, 2005 to 2026-07-10, parameters re-estimated every
+Written by `skewrisk compare`. Forecasts one session ahead, 2005 to 2026-07-10, parameters re-estimated every
 January; 28 markets, 148498 forecasts per model. Limits: expected shortfall 97.5 %.
 
 ## Models, all markets
@@ -65,8 +65,8 @@ Markets rejected: Kupiec test of the breach rate at 5 %.
 | livestock | 4.2 | 3.5 | 12.5 | 1.6 | 2.4 | 6.3 |
 | softs | 7.8 | 3.4 | 5.2 | 5.5 | 3.7 | 6.1 |
 
-Large drops after a strong rise against no trend: 2.06 times as many, 90 % interval 1.69 to 2.49 (blocks of four
-quarters); more in 26 of 28 markets. `l_trend` is negative in 26 of 28 markets.
+Large drops after a strong rise against no trend: 2.06 times as many, 90 % interval 1.69 to 2.49
+(blocks of four quarters); more in 26 of 28 markets. `l_trend` is negative in 26 of them.
 
 ## Limits by the direction of the position
 
