@@ -3,7 +3,18 @@ import pandas as pd
 import pytest
 
 from skewrisk.config import ALPHA, SIDES
-from skewrisk.evaluation import AGAINST, WITH, limits_by_trend, trend_tail_ratio, trend_tails
+from skewrisk.evaluation import (
+    AGAINST,
+    BREAK,
+    PLAIN,
+    STOCKS,
+    WITH,
+    kind_of_day,
+    limits_by_day,
+    limits_by_trend,
+    trend_tail_ratio,
+    trend_tails,
+)
 from skewrisk.forecasts import model_tails, rule_tails
 from skewrisk.skewt import tail_multiples
 from skewrisk.stats import christoffersen, dm_test, fz0, robust_standard_errors
@@ -80,3 +91,16 @@ def test_direction_of_a_position_is_measured_against_the_trend():
     t = limits_by_trend(scores, d, ["m"])
     assert t.loc[(WITH, "m"), "breaches %"] == 100 and t.loc[(WITH, "m"), "loss / ES on breach"] == 1.5
     assert t.loc[(AGAINST, "m"), "breaches %"] == 0
+
+
+def test_limits_are_sorted_by_the_kind_of_day():
+    days = pd.DatetimeIndex(["2027-01-08", "2027-01-11", "2027-01-12", "2027-01-13"])
+    assert kind_of_day("C", days).tolist() == [PLAIN, BREAK, STOCKS, PLAIN]
+    returns = pd.DataFrame({"C": [1.0, -1.0, -5.0, 1.0], "GC": [1.0, 1.0, 1.0, 1.0]}, days)
+    scores = pd.DataFrame([{"market": c, "date": d, "side": side, "model": "m", "x": sign * returns.loc[d, c], "e": 2.0,
+                            "hit": sign * returns.loc[d, c] < -2}
+                           for c in returns for d in days for side, sign in SIDES.items()])
+    by_day, stocks = limits_by_day(scores, returns, ["m"])
+    assert by_day.loc[(STOCKS, "m"), "days"] == 1 and by_day.loc[(STOCKS, "m"), "breaches %"] == 50  # the long only
+    assert by_day.loc[(BREAK, "m"), "days"] == 2 and by_day.loc[(PLAIN, "m"), "days"] == 5  # gold has no report
+    assert stocks.loc[("Corn", "m"), "loss / ES on breach"] == 2.5

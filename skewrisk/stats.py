@@ -39,7 +39,7 @@ def robust_standard_errors(f, ll_t, x, bounds):
     H is the Hessian of the negative log-likelihood and J the outer product of the per-observation scores, both
     restricted to the parameters that are not at a bound."""
     lo, hi = np.array(bounds).T
-    at_bound = (x - lo < 1e-4 * (hi - lo)) | (hi - x < 1e-4 * (hi - lo))
+    at_bound = (x - lo <= 1e-4 * (hi - lo)) | (hi - x <= 1e-4 * (hi - lo))
     se = np.full(len(x), np.nan)
     free = np.where(~at_bound)[0]
     if free.size:

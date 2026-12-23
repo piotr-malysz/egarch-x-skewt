@@ -1,4 +1,4 @@
-"""The two charts of the study."""
+"""The charts of the study."""
 import matplotlib
 
 matplotlib.use("Agg")
@@ -6,7 +6,23 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 from .config import ALPHA  # noqa: E402
-from .evaluation import AGAINST, FALL, FLAT, LOG_SCORE, NEUTRAL, RISE, RULES, WITH  # noqa: E402
+from .evaluation import (  # noqa: E402
+    AGAINST,
+    BREAK,
+    FALL,
+    FLAT,
+    GAS,
+    LOG_SCORE,
+    NEUTRAL,
+    OIL,
+    PLAIN,
+    RISE,
+    RULES,
+    STOCKS,
+    SURVEY,
+    WASDE,
+    WITH,
+)
 from .forecasts import RULE  # noqa: E402
 from .models import MARKET_MODEL  # noqa: E402
 
@@ -30,15 +46,23 @@ def _save(fig, path):
     plt.close(fig)
 
 
+def _promise(ax, x):
+    """The breach rate every limit promises, as a dashed line with a label at ``x``."""
+    ax.axhline(100 * ALPHA, color=INK2, linewidth=1.0, linestyle="--")
+    ax.text(x, 100 * ALPHA, f"promised:\n{ALPHA:.1%}", color=INK2, fontsize=9, va="center", linespacing=1.3)
+
+
 def _grouped_bars(ax, series, labels, fmt, width=0.38):
     x = np.arange(len(labels))
     for k, (label, values, color) in enumerate(series):
         pos = x + (k - (len(series) - 1) / 2) * width
         ax.bar(pos, values, width=width, color=color, edgecolor=SURFACE, linewidth=1.5, label=label)
         for p, v in zip(pos, values):
-            ax.text(p, v, fmt.format(v), ha="center", va="bottom", fontsize=9, color=INK2)
+            ax.text(p, v, fmt.format(v), ha="center", va="bottom", fontsize=9, color=INK2,
+                    bbox=dict(facecolor=SURFACE, edgecolor="none", pad=0.6))
     ax.set_xticks(x, labels)
-    ax.legend(frameon=False, fontsize=9, labelcolor=INK2, loc="upper left", ncol=2)
+    ax.legend(facecolor=SURFACE, edgecolor="none", framealpha=1.0, fontsize=9, labelcolor=INK2, loc="upper left",
+              ncol=2)
 
 
 def tails_by_trend(tails, limits, path):
@@ -55,14 +79,35 @@ def tails_by_trend(tails, limits, path):
     rule, model = ([limits.loc[(s, n), "breaches %"] for s in groups] for n in (RULE, MARKET_MODEL))
     _grouped_bars(b, [("60-day volatility rule", rule, AXIS), ("GARCH with Hansen's skewed t", model, BLUE)],
                   groups, "{:.1f}%")
-    b.axhline(100 * ALPHA, color=INK2, linewidth=1.0, linestyle="--")
-    b.text(2.48, 100 * ALPHA, f"promised:\n{ALPHA:.1%}", color=INK2, fontsize=9, va="center", linespacing=1.3)
+    _promise(b, 2.48)
     b.set_xlim(-0.5, 2.45)
     b.set_ylim(0, 4.3)
     b.set_xlabel("direction of the position", color=INK2, fontsize=9)
     _style(b, "Days on which a position lost more than its 97.5% limit", "y")
     fig.suptitle("After a strong trend the tail against the trend grows, and the volatility rule does not see it",
                  x=0.125, y=1.02, ha="left", color=INK, fontsize=13)
+    _save(fig, path)
+
+
+def report_days(by_day, by_market, path):
+    """How often the limits failed: left by kind of day, right on the days of Grain Stocks by market."""
+    fig, (a, b) = plt.subplots(1, 2, figsize=(16, 5), gridspec_kw={"wspace": 0.16, "width_ratios": [1, 1.25]})
+    days = {STOCKS: "Grain\nStocks", SURVEY: "WASDE,\nAug-Nov", WASDE: "other\nWASDE", GAS: "EIA gas\nstorage",
+            OIL: "EIA\npetroleum", BREAK: "after a\nweekend", PLAIN: "other\ndays"}
+    markets = list(dict.fromkeys(by_market.index.get_level_values("market")))
+    panels = [(a, by_day, list(days), list(days.values()), "By kind of day, all markets with the report"),
+              (b, by_market, markets, [m.replace(" ", "\n") for m in markets], "Days of Grain Stocks, by market")]
+    for ax, table, keys, labels, title in panels:
+        rule, model = ([table.loc[(k, n), "breaches %"] for k in keys] for n in (RULE, MARKET_MODEL))
+        _grouped_bars(ax, [("60-day volatility rule", rule, AXIS), ("model with the calendar", model, BLUE)],
+                      labels, "{:.1f}", width=0.4)
+        ax.get_legend().set_loc("upper right")
+        ax.set_xlim(-0.6, len(keys) - 0.4)
+        ax.set_ylim(0, 1.18 * max(rule + model))
+        _promise(ax, len(keys) - 0.37)
+        _style(ax, title, "y")
+    fig.suptitle("Days on which a position lost more than its limit, in %: the rule does not know the report calendar",
+                 x=0.125, y=1.0, ha="left", color=INK, fontsize=13)
     _save(fig, path)
 
 
@@ -75,7 +120,7 @@ def model_comparison(table, path):
         panels.append((gain, f"{side.capitalize()}: lower tail loss than the rule, %", "{:.1f}"))
     y = np.arange(len(t))
     colors = [ORANGE if n == MARKET_MODEL else BLUE for n in t.index]
-    fig, axes = plt.subplots(1, 3, figsize=(15, 4.6), sharey=True, gridspec_kw={"wspace": 0.08})
+    fig, axes = plt.subplots(1, 3, figsize=(15, 0.6 + 0.5 * len(t)), sharey=True, gridspec_kw={"wspace": 0.08})
     for ax, (v, title, fmt) in zip(axes, panels):
         ax.barh(y, v, height=0.7, color=colors, edgecolor=SURFACE)
         for k, x in zip(y, v):

@@ -9,11 +9,13 @@ import numpy as np
 import pandas as pd
 from numba import njit
 
+from . import events
 from .config import ALPHA, HORIZON, NORMAL_ES, SIDES
 from .data import MARKETS, build_data, last_volatility, series_data
-from .models import BOOK_MODEL, MARKET_MODEL, MARKET_MODEL_X, MODELS
+from .models import BOOK_MODEL, CALENDAR, MARKET_MODEL, MARKET_MODEL_X, MODELS
 from .skewt import skewt_ppf, tail_multiples
 
+AHEAD = 35  # days of reports to look ahead, enough for the next WASDE
 PATHS = 50_000
 CASH_LEVEL = 0.99
 TAIL_DAYS = 2000  # sessions in which the book's own worst days are looked up
@@ -25,22 +27,29 @@ BOOK = MODELS[BOOK_MODEL]
 @dataclass
 class MarketState:
     """The next session of one market."""
-    sd: float  # volatility, % a day
+    session: pd.Timestamp
+    sd: float  # volatility of the next session, % a day, with its reports and the days since the last close
+    sd_plain: float  # the same without them
     nu: float
     lam: float
     mu: float
     trend: float  # return of the past year over its volatility
     vol60: float
+    effects: dict  # ln variance added by each entry of the calendar
 
 
-def market_state(r, ranges=None):
+def market_state(code, r, ranges=None):
     """Estimates the market model on the whole history; an EGARCH-X where the range of each session is given."""
-    d = build_data(r, ranges)
+    d = build_data(r, ranges, code=code)
     m = MODELS[MARKET_MODEL if ranges is None else MARKET_MODEL_X]
     q = m.fit(d, m.start).x
+    p = dict(zip(m.params, m.expand(q)))
+    effects = {k: p[name] for k, name in zip(events.EFFECTS, CALENDAR)}
     _, s2, nu, lam = m.path(q, d)
-    return MarketState(sd=math.sqrt(s2[-1]), nu=float(nu[-1]), lam=float(lam[-1]), mu=float(m.expand(q)[0]),
-                       trend=float(d.trend[-1]), vol60=last_volatility(d.r))
+    sd = math.sqrt(s2[-1])
+    return MarketState(session=events.next_session(d.dates), sd=sd, nu=float(nu[-1]), lam=float(lam[-1]), mu=p["mu"],
+                       sd_plain=sd * math.exp(-0.5 * float(d.calendar[-1] @ list(effects.values()))),
+                       trend=float(d.trend[-1]), vol60=last_volatility(d.r), effects=effects)
 
 
 def market_limits(states, budget):
@@ -51,12 +60,40 @@ def market_limits(states, budget):
               for side, sign in SIDES.items()}
         rows[c] = {
             "market": MARKETS[c].name, "trend": s.trend,
-            "volatility": s.sd * math.sqrt(252), "60-day volatility": s.vol60 * math.sqrt(252),
+            "volatility": s.sd_plain * math.sqrt(252), "60-day volatility": s.vol60 * math.sqrt(252),
             "bad day long": es["long"], "bad day short": es["short"],
             "max long": 100 * budget / es["long"], "max short": 100 * budget / es["short"],
             "max by rule": 100 * budget / (NORMAL_ES * s.vol60),
         }
     return pd.DataFrame.from_dict(rows, orient="index")
+
+
+def coming_reports(states, used, days=AHEAD):
+    """Reports of the next weeks by day and market: how much they cut the limit, and how much of it is used then.
+
+    The cut compares the day with an ordinary one at today's volatility. ``used``: % of the limit for the next session.
+    """
+    rows = []
+    for c, s in states.items():
+        known = events.reports(c, s.session, s.session + pd.Timedelta(days=days))
+        if c in events.PETROLEUM + events.GAS:
+            known = known.iloc[:1]  # weekly
+        for day, kinds in known.iterrows():
+            names = [k for k in known if kinds[k]]
+            size = math.exp(0.5 * sum(s.effects[k] for k in names))
+            rows.append({"date": day.date(), "report": " + ".join(events.LABELS[k] for k in names), "code": c,
+                         "market": MARKETS[c].name, "limit cut %": 100 * (1 - 1 / size),
+                         "used then %": used[c] * size * s.sd_plain / s.sd})
+    table = pd.DataFrame(rows, columns=["date", "report", "code", "market", "limit cut %", "used then %"])
+    return table.sort_values(["date", "report"], kind="stable").set_index("date")
+
+
+def dates_warning(session):
+    """A line for the report when the list of USDA dates does not reach the end of the weeks shown."""
+    last = events.usda_reports().index[-1]
+    if last > session + pd.Timedelta(days=AHEAD):
+        return ""
+    return f"\nThe USDA dates end on {last.date()}: add the new ones to {events.USDA_FILE.name}.\n"
 
 
 def load_book(path):
@@ -151,13 +188,14 @@ def book_risk(returns, book):
 
 
 def report(returns, book, limit, budget, ranges=None):
-    """Tables of the limits and of the book, and the report as text."""
+    """Tables of the limits, the coming reports and the book, and the report as text."""
     ranges = {} if ranges is None else ranges
-    states = {c: market_state(returns[c], ranges[c] if c in ranges else None) for c in returns}
+    states = {c: market_state(c, returns[c], ranges[c] if c in ranges else None) for c in returns}
     table = market_limits(states, budget)
     table["position"] = book.reindex(table.index).fillna(0.0)
     allowed = np.where(table.position >= 0, table["max long"], table["max short"])
     table["used %"] = 100.0 * table.position.abs() / allowed
+    coming = coming_reports(states, table["used %"])
     total, parts = book_risk(returns, book)
 
     es, cash = total["bad day"], total["cash"]
@@ -165,13 +203,21 @@ def report(returns, book, limit, budget, ranges=None):
     verdict = (f"within, could grow by a factor of {limit / es:.2f}" if es <= limit
                else f"BREACHED, scale all positions by {limit / es:.2f}")
     digits = {"trend": 1, "volatility": 0, "60-day volatility": 0, "used %": 0}
+    mine = coming[coming.code.isin(book.index)].drop(columns="code")
     text = f"""
-Limits for the session after {returns.index[-1].date()}. A bad day is the average of the worst {ALPHA:.1%} of days.
+Limits for {min(s.session for s in states.values()).date()}, the session after {returns.index[-1].date()}. \
+A bad day is the average of the worst {ALPHA:.1%} of days.
 max long, max short: the position, in % of capital, that loses {budget:g}% of capital on a bad day
 max by rule: the same from the 60-day volatility and a normal tail; trend: return of the past year over its volatility
+volatility: of an ordinary day; the limits also know the reports of the session and the days since the last close
 
 {table.round({c: digits.get(c, 1) for c in table.columns[1:]}).to_string()}
 
+Reports in the next {AHEAD // 7} weeks on markets of the book (EIA: the next one, then every week)
+limit cut: against an ordinary day; used then: how much of the limit the position uses that day, at today's volatility
+
+{mine.round(0).to_string() if len(mine) else "none"}
+{dates_warning(max(s.session for s in states.values()))}
 Book of {len(book)} positions, % of capital
   bad day                          {es:6.2f}   limit {limit:g}: {verdict}
   bad day by the 60-day rule       {total["bad day by rule"]:6.2f}
@@ -183,12 +229,12 @@ Where the bad day comes from (negative: the position offsets the others)
 
 {parts.round({"position": 1, "part of the bad day": 2, "%": 0}).to_string()}
 """
-    return table, total, parts, text
+    return {"limits": table, "reports": coming, "book": parts}, total, text
 
 
-def save(table, parts, out):
-    """Writes limits.csv and book.csv to the folder ``out``."""
+def save(tables, out):
+    """Writes limits.csv, reports.csv and book.csv to the folder ``out``."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out / "limits.csv", index_label="code", float_format="%.3f")
-    parts.to_csv(out / "book.csv", index_label="code", float_format="%.3f")
+    for name, t in tables.items():
+        t.to_csv(out / f"{name}.csv", index_label="date" if name == "reports" else "code", float_format="%.3f")

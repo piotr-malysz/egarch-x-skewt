@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from . import events
 from .config import DATA_DIR, HALFLIFE, MIN_RANGES, START, TREND
 
 SOURCE_COMMIT = "6d886c6aa755ab28354ff99d95e2ed6f3ba872b6"
@@ -169,16 +170,18 @@ class ModelData:
     x_rv: np.ndarray  # centered ln range variance; 0 where the session has no usable range
     has_rv: np.ndarray
     trend: np.ndarray
+    calendar: np.ndarray  # the columns of events.EFFECTS for every session and for the one after the last
     s2_init: float
 
     def head(self, n):
         dates = None if self.dates is None else self.dates[:n]
-        return ModelData(dates, self.r[:n], self.x_rv[:n], self.has_rv[:n], self.trend[:n], self.s2_init)
+        return ModelData(dates, self.r[:n], self.x_rv[:n], self.has_rv[:n], self.trend[:n], self.calendar[:n + 1],
+                         self.s2_init)
 
 
-def build_data(r, ranges=None, center_end=None):
+def build_data(r, ranges=None, center_end=None, code=None):
     """Inputs of one market. The range is centered with sessions before ``center_end`` only, and left out without
-    enough of them."""
+    enough of them. ``code``: the market whose report days are used; without it the calendar is empty."""
     r = r.dropna()
     dates, n = r.index, len(r)
     x, has = np.zeros(n), np.zeros(n, bool)
@@ -189,11 +192,16 @@ def build_data(r, ranges=None, center_end=None):
         if train.sum() >= MIN_RANGES:
             has, x = usable, np.where(usable, ln - ln[train].mean(), 0.0)
     trend = past_year_trend(r).fillna(0.0).clip(-3, 3)
-    return ModelData(dates, r.to_numpy(float), x, has, trend.to_numpy(float), float(np.mean(r.to_numpy()[:250] ** 2)))
+    calendar = np.zeros((n + 1, len(events.EFFECTS)))
+    if code is not None:
+        calendar = events.effects(code, dates.append(pd.DatetimeIndex([events.next_session(dates)]))).to_numpy()
+    return ModelData(dates, r.to_numpy(float), x, has, trend.to_numpy(float), calendar,
+                     float(np.mean(r.to_numpy()[:250] ** 2)))
 
 
 def series_data(x):
-    """Inputs for a plain series without a range or a trend, such as the P&L of a book."""
+    """Inputs for a plain series without a range, a trend or a calendar, such as the P&L of a book."""
     x = np.asarray(x, float)
     n = len(x)
-    return ModelData(None, x, np.zeros(n), np.zeros(n, bool), np.zeros(n), float(np.mean(x[:250] ** 2)))
+    return ModelData(None, x, np.zeros(n), np.zeros(n, bool), np.zeros(n), np.zeros((n + 1, len(events.EFFECTS))),
+                     float(np.mean(x[:250] ** 2)))
