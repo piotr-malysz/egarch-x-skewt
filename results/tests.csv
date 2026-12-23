@@ -1,0 +1,10 @@
+model,against,log score,t,log score 2005-2015,t 2005-2015,log score 2016-2026,t 2016-2026,long t,long p,short t,short p
+EGARCH / skewed t,EGARCH / t,111.2308,5.3683,32.2459,2.4289,78.9849,5.0116,3.0077,0.0026,2.0583,0.0396
+"EGARCH / skewed t, lam follows the 12-month trend",EGARCH / skewed t,82.1667,5.0155,58.8528,5.0972,23.3138,2.0220,1.9758,0.0482,0.1549,0.8769
+"EGARCH / skewed t, lam follows the last shock",EGARCH / skewed t,-15.5824,-0.4045,-2.9612,-0.1015,-12.6212,-0.5010,2.2554,0.0241,-1.9168,0.0553
+"Robust EGARCH / skewed t, lam follows the 12-month trend","EGARCH / skewed t, lam follows the 12-month trend",101.6749,5.1964,27.7518,2.1379,73.9231,5.1045,2.8325,0.0046,2.5401,0.0111
+"EGARCH + calendar / skewed t, lam follows the 12-month trend","EGARCH / skewed t, lam follows the 12-month trend",650.3503,7.5792,358.3941,5.0734,291.9562,6.0009,4.5895,0.0000,4.2050,0.0000
+"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend","EGARCH / skewed t, lam follows the 12-month trend",771.7337,8.8363,397.5426,5.6050,374.1911,7.3438,5.5036,0.0000,4.8141,0.0000
+"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend","60-day volatility, normal tail",,,,,,,6.5486,0.0000,9.2161,0.0000
+"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend","60-day volatility, own past tail",,,,,,,7.9867,0.0000,10.6601,0.0000
+"Robust EGARCH-X + calendar / skewed t, lam follows the 12-month trend","Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",127.8791,5.2874,43.6607,4.5329,84.2184,3.8105,3.5438,0.0004,2.0639,0.0390

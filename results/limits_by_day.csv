@@ -1,0 +1,22 @@
+day,model,days,breaches %,loss / ES on breach
+Grain Stocks,"60-day volatility, normal tail",783,12.6437,1.2251
+Grain Stocks,"EGARCH / skewed t, lam follows the 12-month trend",783,13.2184,1.1841
+Grain Stocks,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",783,3.1290,0.9464
+"WASDE with crop survey, Aug-Nov","60-day volatility, normal tail",738,6.4363,1.1666
+"WASDE with crop survey, Aug-Nov","EGARCH / skewed t, lam follows the 12-month trend",738,6.3686,1.1140
+"WASDE with crop survey, Aug-Nov","Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",738,1.5583,0.9994
+other WASDE,"60-day volatility, normal tail",1359,2.7962,1.1123
+other WASDE,"EGARCH / skewed t, lam follows the 12-month trend",1359,2.9801,0.9653
+other WASDE,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",1359,2.7962,0.9688
+EIA gas storage,"60-day volatility, normal tail",1123,3.0276,1.1273
+EIA gas storage,"EGARCH / skewed t, lam follows the 12-month trend",1123,3.1167,1.0112
+EIA gas storage,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",1123,1.8255,1.0087
+EIA petroleum,"60-day volatility, normal tail",5354,2.9697,1.0903
+EIA petroleum,"EGARCH / skewed t, lam follows the 12-month trend",5354,2.5962,0.9901
+EIA petroleum,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",5354,2.1292,0.9865
+after a weekend or holiday,"60-day volatility, normal tail",32799,3.4468,1.1237
+after a weekend or holiday,"EGARCH / skewed t, lam follows the 12-month trend",32799,3.2592,1.0105
+after a weekend or holiday,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",32799,2.5397,1.0055
+other days,"60-day volatility, normal tail",106342,2.5404,1.0923
+other days,"EGARCH / skewed t, lam follows the 12-month trend",106342,2.3382,0.9797
+other days,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",106342,2.6711,0.9974

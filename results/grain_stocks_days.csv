@@ -1,0 +1,28 @@
+market,model,days,breaches %,loss / ES on breach
+Corn,"60-day volatility, normal tail",87,23.5632,1.3767
+Corn,"EGARCH / skewed t, lam follows the 12-month trend",87,24.7126,1.3631
+Corn,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,4.5977,0.9679
+Soybeans,"60-day volatility, normal tail",87,16.0920,1.2510
+Soybeans,"EGARCH / skewed t, lam follows the 12-month trend",87,17.8161,1.1308
+Soybeans,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,2.2989,0.9610
+Chicago wheat,"60-day volatility, normal tail",87,15.5172,1.1576
+Chicago wheat,"EGARCH / skewed t, lam follows the 12-month trend",87,14.9425,1.2358
+Chicago wheat,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,5.7471,0.9254
+Kansas wheat,"60-day volatility, normal tail",87,14.3678,1.1397
+Kansas wheat,"EGARCH / skewed t, lam follows the 12-month trend",87,14.9425,1.1670
+Kansas wheat,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,4.0230,0.9455
+Soybean meal,"60-day volatility, normal tail",87,13.7931,1.2778
+Soybean meal,"EGARCH / skewed t, lam follows the 12-month trend",87,15.5172,1.1436
+Soybean meal,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,3.4483,0.9490
+Minneapolis wheat,"60-day volatility, normal tail",87,11.4943,1.1429
+Minneapolis wheat,"EGARCH / skewed t, lam follows the 12-month trend",87,12.0690,1.1790
+Minneapolis wheat,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,4.5977,0.9820
+Canola,"60-day volatility, normal tail",87,8.6207,1.1834
+Canola,"EGARCH / skewed t, lam follows the 12-month trend",87,7.4713,1.0232
+Canola,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,1.7241,0.8789
+Soybean oil,"60-day volatility, normal tail",87,7.4713,1.1513
+Soybean oil,"EGARCH / skewed t, lam follows the 12-month trend",87,8.0460,1.0106
+Soybean oil,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,0.5747,0.9397
+Cotton,"60-day volatility, normal tail",87,2.8736,1.0221
+Cotton,"EGARCH / skewed t, lam follows the 12-month trend",87,3.4483,0.9814
+Cotton,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",87,1.1494,0.8921
