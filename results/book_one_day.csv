@@ -1,0 +1,5 @@
+book,forecast,sessions,breaches %,p coverage,loss / ES on breach,FZ0,DM t against rule,p DM
+trend-following,rule,4663,3.0238,0.0265,1.1019,1.0086,,
+trend-following,model,4663,2.8308,0.1564,1.0445,0.9974,0.8051,0.4208
+long-only,rule,4663,3.0238,0.0265,1.1557,1.4541,,
+long-only,model,4663,2.8094,0.1845,1.0650,1.3918,2.1884,0.0286
