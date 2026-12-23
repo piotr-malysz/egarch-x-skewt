@@ -1,0 +1,76 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from skewrisk import backtest, limits
+from skewrisk.cli import main
+from skewrisk.config import ALPHA
+
+
+def test_a_position_at_its_limit_loses_the_budget():
+    state = limits.MarketState(sd=2.0, nu=6.0, lam=-0.15, mu=0.01, trend=1.4, vol60=1.8)
+    row = limits.market_limits({"CL": state}, budget=0.5).loc["CL"]
+    assert row["max long"] * row["bad day long"] / 100 == pytest.approx(0.5)
+    assert row["max short"] * row["bad day short"] / 100 == pytest.approx(0.5)
+    assert row["max long"] < row["max short"]
+
+
+def test_book_parts_add_up_and_risk_scales_with_the_book(returns):
+    book = pd.Series({"CL": 10.0, "GC": 20.0, "S": -8.0})
+    total, table = limits.book_risk(returns, book)
+    assert table["part of the bad day"].sum() == pytest.approx(total["bad day"])
+    assert total["cash"] > total["bad day"] > 0
+    double, _ = limits.book_risk(returns, 2 * book)
+    assert double["bad day"] == pytest.approx(2 * total["bad day"], rel=0.05)
+
+
+def test_one_session_simulation_matches_the_formula(returns):
+    x = limits.book_history(returns, pd.Series({"CL": 10.0, "S": 10.0})).sum(axis=1).to_numpy()
+    q = limits.fit_book(x)
+    v, e, s2 = limits.book_tail(x, q)
+    end, worst = limits.simulate_book(q, s2[-1], horizon=1, paths=400_000)
+    assert -np.quantile(end, ALPHA) == pytest.approx(v, rel=0.02)
+    assert -np.sort(end)[:int(len(end) * ALPHA)].mean() == pytest.approx(e, rel=0.03)
+    assert (worst <= end + 1e-12).all() and (worst <= 0).all()
+
+
+def test_backtest_does_not_see_the_future(returns):
+    simple = 100 * (np.exp(returns / 100) - 1)
+    weights = pd.DataFrame(10.0, returns.index, returns.columns)
+    a, _ = backtest.backtest(simple, weights)
+    changed = simple.copy()
+    changed.iloc[-60:] = 9.0
+    b, _ = backtest.backtest(changed, weights)
+    n = len(a) - 60
+    pd.testing.assert_frame_equal(a.iloc[:n + 1, 1:], b.iloc[:n + 1, 1:])
+
+
+def test_book_file_is_checked(tmp_path):
+    f = tmp_path / "book.csv"
+    f.write_text("market,position\nCL,5\nCL,-2\nGC,0\n")
+    assert limits.load_book(f).to_dict() == {"CL": 3.0}
+    for text, message in (("market,position\nXX,5\n", "unknown markets XX"),
+                          ("ticker,size\nCL,5\n", "needs the columns"),
+                          ("market,position\nCL,0\n", "no open positions")):
+        f.write_text(text)
+        with pytest.raises(ValueError, match=message):
+            limits.load_book(f)
+
+
+def test_command_line_report_on_own_prices(returns, tmp_path, capsys):
+    prices, book, out = tmp_path / "closes.csv", tmp_path / "book.csv", tmp_path / "out"
+    (100 * np.exp(returns.cumsum() / 100)).to_csv(prices)
+    book.write_text("market,position\nCL,40\nS,-10\n")
+    main(["limits", "--book", str(book), "--prices", str(prices), "--limit", "0.5", "--out", str(out)])
+    text = capsys.readouterr().out
+    assert "BREACHED" in text and "2009-06-30" in text
+    assert list(pd.read_csv(out / "limits.csv").code) == ["CL", "GC", "S"]
+    assert set(pd.read_csv(out / "book.csv").code) == {"CL", "S"}
+
+
+@pytest.mark.parametrize("args", [["limits", "--book", "missing.csv"], ["limits", "--limit", "-1"], []])
+def test_command_line_errors_are_short(args, capsys):
+    with pytest.raises(SystemExit) as err:
+        main(args)
+    assert err.value.code == 2
+    assert "Traceback" not in capsys.readouterr().err

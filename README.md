@@ -28,20 +28,22 @@ A bad day is the average of the worst 2.5% of days (expected shortfall 97.5%).
 - **For a whole book** the rule's coverage is rejected for a trend-following and a long-only book (3.0%, p = 0.03) and
   the model's is not (2.8%). The gain in accuracy is significant only for the long-only book (t = 2.2, against 0.8).
 
-![Tails by trend](results/tails_by_trend.png)
+![Tails by trend](figures/tails_by_trend.png)
 
 *Left: large moves by the return of the past year, no model involved. Right: how often the limit of a position failed.*
 
 ## Use it
 
 ```bash
-pip install -r requirements.txt
-python risk_limits.py --book my_book.csv --limit 2 --budget 0.5 --prices my_closes.csv
+pip install -e .
+skewrisk limits                                                  # the example book
+skewrisk limits --book my_book.csv --prices my_closes.csv --limit 2 --budget 0.5
 ```
 
-`my_book.csv` holds market codes and positions in % of capital. The report gives, for each market, the largest long and
-short position within the budget and how much of it is used; for the book, the bad day against its limit, the loss after a
-month, the cash to keep for margin calls, and which positions the bad day comes from. An extract for 10 July 2026:
+`my_book.csv` holds market codes and positions in % of capital. For each market the report gives the largest long and
+short position within the budget and how much of it is used. For the book it gives the bad day against its limit, the loss
+after a month, the cash to keep for margin calls, and which positions the bad day comes from. Your files (`my_*.csv`)
+and reports (`output/`) stay out of git. An extract for 10 July 2026:
 
 | Market | Trend | Bad day long / short | Max long / short, % of capital | Max by the rule |
 |---|---|---|---|---|
@@ -67,7 +69,7 @@ lam_t   = 0.9 tanh(atanh(lam / 0.9) + l_trend trend_{t-1})
 
 - [DETAILS.md](DETAILS.md): files, data, every result, what was tried and dropped, what it means for a portfolio manager,
   limitations and references
-- `results/summary.md`: all tables, with the CSV files next to it
+- [results/summary.md](results/summary.md): the full tables of the model comparison; the CSV files are next to it
 
 ## Data and licence
 

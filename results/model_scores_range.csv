@@ -1,4 +1,4 @@
-,long: breaches %,long: markets rejected,long: loss / ES on breach,long: FZ0,short: breaches %,short: markets rejected,short: loss / ES on breach,short: FZ0,long: DM t,short: DM t,log score vs GARCH-t
+model,long: breaches %,long: markets rejected,long: loss / ES on breach,long: FZ0,short: breaches %,short: markets rejected,short: loss / ES on breach,short: FZ0,long: DM t,short: DM t,log score vs GARCH-t
 "60-day volatility, normal tail",2.8960,7.0000,1.1119,1.4913,2.7881,6.0000,1.0829,1.4471,,,
 "60-day volatility, own past tail",2.4395,0.0000,1.0213,1.4809,2.4534,0.0000,1.0123,1.4443,1.7679,1.0755,
 GARCH / t,2.6892,7.0000,1.0073,1.4364,2.5573,7.0000,0.9834,1.3997,4.8080,7.0300,0.0000
