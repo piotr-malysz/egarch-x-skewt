@@ -81,9 +81,20 @@ def book_history(returns, book):
     return 100.0 * (np.exp(r.fillna(0.0) / 100.0) - 1.0) * book / 100.0
 
 
+def _rescale(q, k):
+    """The free parameters of the book model when the P&L is multiplied by ``k``."""
+    p = BOOK.expand(q)
+    p[BOOK.params.index("mu")] *= k
+    p[BOOK.params.index("omega")] *= k * k
+    return p[BOOK.free]
+
+
 def fit_book(x, start=None):
-    """GARCH(1,1) with Hansen's skewed t on the P&L history of the book itself; returns the free parameters."""
-    return BOOK.fit(series_data(x), BOOK.start if start is None else start).x
+    """GARCH(1,1) with Hansen's skewed t on the P&L history of the book itself; returns the free parameters.
+
+    The P&L is scaled to unit variance for the estimation, so that the size of the book does not matter."""
+    k = float(np.std(x))
+    return _rescale(BOOK.fit(series_data(x / k), BOOK.start if start is None else _rescale(start, 1 / k)).x, k)
 
 
 def book_tail(x, q, alpha=ALPHA):

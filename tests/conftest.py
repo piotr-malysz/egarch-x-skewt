@@ -34,9 +34,10 @@ def sample(n=6000):
 
 @pytest.fixture(scope="session")
 def returns():
-    """Three correlated markets with fat tails."""
+    """Three correlated markets with fat tails and slow swings in volatility, so that a GARCH is well identified."""
     rng = np.random.default_rng(5)
     days = pd.bdate_range("2003-01-01", "2009-06-30")
     common = rng.standard_t(6, len(days))
     size = {"CL": 1.6, "GC": 0.7, "S": 1.0}
-    return pd.DataFrame({c: s * (0.5 * common + rng.standard_t(6, len(days))) for c, s in size.items()}, days)
+    swing = np.exp(0.6 * np.sin(np.arange(len(days)) / 60.0))
+    return pd.DataFrame({c: s * swing * (0.5 * common + rng.standard_t(6, len(days))) for c, s in size.items()}, days)

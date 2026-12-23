@@ -20,8 +20,10 @@ def test_book_parts_add_up_and_risk_scales_with_the_book(returns):
     total, table = limits.book_risk(returns, book)
     assert table["part of the bad day"].sum() == pytest.approx(total["bad day"])
     assert total["cash"] > total["bad day"] > 0
-    double, _ = limits.book_risk(returns, 2 * book)
-    assert double["bad day"] == pytest.approx(2 * total["bad day"], rel=0.05)
+    for size in (0.1, 2.0, 50.0):
+        scaled, _ = limits.book_risk(returns, size * book)
+        for k in ("bad day", "month", "cash"):
+            assert scaled[k] == pytest.approx(size * total[k], rel=1e-3)
 
 
 def test_one_session_simulation_matches_the_formula(returns):
