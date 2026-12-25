@@ -1,16 +1,16 @@
 position,model,breaches %,loss / ES on breach
-with a strong trend,"60-day volatility, normal tail",3.5100,1.1551
-with a strong trend,"60-day volatility, own past tail",3.1302,1.0507
-with a strong trend,EGARCH / skewed t,3.2112,1.0202
-with a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",3.0319,1.0086
-with a strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.9336,1.0114
-against a strong trend,"60-day volatility, normal tail",3.1476,1.0987
-against a strong trend,"60-day volatility, own past tail",2.7255,1.0202
-against a strong trend,EGARCH / skewed t,2.6252,0.9792
-against a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.8373,0.9898
-against a strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.8083,0.9971
-no strong trend,"60-day volatility, normal tail",2.5694,1.0888
-no strong trend,"60-day volatility, own past tail",2.2180,1.0002
-no strong trend,EGARCH / skewed t,2.4846,0.9937
-no strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.4820,0.9931
-no strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.4763,0.9945
+with a strong trend,"60-day volatility, normal tail",3.4857,1.1530
+with a strong trend,"60-day volatility, own past tail",3.1020,1.0498
+with a strong trend,EGARCH / skewed t,3.1817,1.0192
+with a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",3.0032,1.0080
+with a strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.9063,1.0113
+against a strong trend,"60-day volatility, normal tail",3.1362,1.0945
+against a strong trend,"60-day volatility, own past tail",2.7202,1.0155
+against a strong trend,EGARCH / skewed t,2.6119,0.9758
+against a strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.8246,0.9861
+against a strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.7942,0.9935
+no strong trend,"60-day volatility, normal tail",2.5693,1.0902
+no strong trend,"60-day volatility, own past tail",2.2200,1.0022
+no strong trend,EGARCH / skewed t,2.4890,0.9944
+no strong trend,"EGARCH / skewed t, lam follows the 12-month trend",2.4859,0.9939
+no strong trend,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",2.4817,0.9954

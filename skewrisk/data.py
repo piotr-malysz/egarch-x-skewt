@@ -22,6 +22,7 @@ SOURCE_URL = ("https://raw.githubusercontent.com/ArturSepp/TrendFollowingSystems
               f"{SOURCE_COMMIT}/src/trendfollowing/resources/futures/tf_system_data_prices.csv")
 SOURCE_SHA256 = "454c0292dea4d817526042ff10db9e7b35b6c5c1ebb210f97ca97a449a739ace"
 PRICES = DATA_DIR / "tf_system_data_prices.csv"
+ROLL_RETURNS = Path(__file__).with_name("roll_returns.csv")
 MIN_RANGE = 0.80  # share of sessions with a high above the low that a market needs before its range is used
 
 
@@ -85,11 +86,24 @@ def download_prices(path=PRICES):
     return tmp.replace(path)
 
 
+def roll_returns(path=ROLL_RETURNS):
+    """Log returns in % of the days on which the pinned file repeats a close although the contract moved.
+
+    For WTI, RBOB and ULSD the file has no return on the first session after a contract expires and, mostly before 1994,
+    on some days around it. The table holds the EIA's settlement of the contract on such a day and on the session
+    before: contract 1 over contract 2 after an expiry (``kind`` roll), contract 1 over contract 1 otherwise."""
+    table = pd.read_csv(path, parse_dates=["date"])
+    table["code"] = table.market.map({m.column: c for c, m in MARKETS.items()})
+    table["r"] = 100.0 * np.log(table.settlement / table.before)
+    return table.pivot(index="date", columns="code", values="r")
+
+
 def load_returns(path=None, start=START):
-    """Daily log returns in %, one column per market code. Unchanged closes are treated as stale and dropped.
+    """Daily log returns in %, one column per market code. Unchanged closes are treated as stale and dropped, except
+    where the EIA's settlements give the return of the day (``roll_returns``).
 
     ``path``: your own CSV of roll-adjusted closes (dates in the first column, market codes such as CL or GC as
-    headers) instead of the pinned file."""
+    headers) instead of the pinned file; nothing is filled in it."""
     if path is None:
         px = pd.read_csv(download_prices(), index_col=0, parse_dates=True)
         px = px.rename(columns={m.column: c for c, m in MARKETS.items()})
@@ -100,7 +114,11 @@ def load_returns(path=None, start=START):
         raise ValueError(f"no known market codes in {path}; expected headers such as {', '.join(list(MARKETS)[:5])}")
     px = px[codes].astype(float).sort_index()
     r = 100.0 * np.log(px.where(px > 0)).diff()
-    r = r.where(r != 0.0).loc[start:]
+    r = r.where(r != 0.0)
+    if path is None:
+        known = roll_returns().reindex(index=r.index, columns=r.columns)
+        r = known.where(known.notna(), r)
+    r = r.loc[start:]
     return r[r.notna().any(axis=1)]
 
 

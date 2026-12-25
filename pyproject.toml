@@ -33,7 +33,7 @@ Repository = "https://github.com/piotr-malysz/egarch-x-skewt"
 packages = ["skewrisk"]
 
 [tool.setuptools.package-data]
-skewrisk = ["usda_reports.csv"]
+skewrisk = ["roll_returns.csv", "usda_reports.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

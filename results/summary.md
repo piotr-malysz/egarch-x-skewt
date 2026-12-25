@@ -1,25 +1,25 @@
 # Results
 
 Written by `skewrisk compare`. Forecasts one session ahead, 2005 to 2026-07-10, parameters re-estimated every
-January; 28 markets, 148498 forecasts per model. Limits: expected shortfall 97.5 %.
+January; 28 markets, 149109 forecasts per model. Limits: expected shortfall 97.5 %.
 
 ## Models, all markets
 
 | model | long: breaches % | long: markets rejected | long: loss / ES on breach | long: FZ0 | short: breaches % | short: markets rejected | short: loss / ES on breach | short: FZ0 | long: DM t | short: DM t | log score vs GARCH-t |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 60-day volatility, normal tail | 2.88 | 10 | 1.13 | 1.513 | 2.79 | 8 | 1.08 | 1.453 |  |  |  |
-| 60-day volatility, own past tail | 2.43 | 0 | 1.02 | 1.500 | 2.50 | 0 | 1.01 | 1.450 | 2.13 | 0.73 |  |
-| GARCH / t | 2.69 | 9 | 1.01 | 1.458 | 2.52 | 8 | 0.98 | 1.407 | 4.94 | 7.39 | 0 |
-| GARCH / skewed t | 2.66 | 4 | 1.01 | 1.455 | 2.57 | 10 | 0.98 | 1.405 | 5.00 | 7.81 | 108 |
-| GJR-GARCH / t | 2.71 | 10 | 1.01 | 1.457 | 2.53 | 8 | 0.98 | 1.407 | 4.99 | 7.31 | 38 |
-| GJR-GARCH / skewed t | 2.67 | 5 | 1.01 | 1.454 | 2.57 | 8 | 0.98 | 1.405 | 5.05 | 7.76 | 160 |
-| EGARCH / t | 2.73 | 11 | 1.01 | 1.462 | 2.53 | 8 | 0.98 | 1.409 | 5.03 | 7.48 | 134 |
-| EGARCH / skewed t | 2.68 | 7 | 1.01 | 1.459 | 2.59 | 8 | 0.98 | 1.408 | 5.07 | 7.96 | 245 |
-| EGARCH / skewed t, lam follows the last shock | 2.70 | 7 | 1.01 | 1.455 | 2.65 | 7 | 0.99 | 1.410 | 5.05 | 7.06 | 230 |
-| EGARCH / skewed t, lam follows the 12-month trend | 2.68 | 5 | 1.01 | 1.457 | 2.60 | 8 | 0.98 | 1.407 | 5.22 | 8.10 | 328 |
-| Robust EGARCH / skewed t, lam follows the 12-month trend | 2.65 | 5 | 1.01 | 1.455 | 2.58 | 8 | 0.99 | 1.406 | 5.43 | 8.40 | 429 |
-| EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.68 | 7 | 1.01 | 1.442 | 2.59 | 8 | 0.98 | 1.395 | 6.30 | 8.89 | 978 |
-| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.65 | 6 | 1.01 | 1.439 | 2.58 | 7 | 0.98 | 1.393 | 6.55 | 9.22 | 1099 |
+| 60-day volatility, normal tail | 2.88 | 10 | 1.13 | 1.513 | 2.78 | 8 | 1.08 | 1.453 |  |  |  |
+| 60-day volatility, own past tail | 2.43 | 0 | 1.02 | 1.501 | 2.50 | 0 | 1.01 | 1.450 | 2.16 | 0.76 |  |
+| GARCH / t | 2.69 | 9 | 1.01 | 1.458 | 2.51 | 8 | 0.98 | 1.407 | 4.98 | 7.33 | 0 |
+| GARCH / skewed t | 2.66 | 4 | 1.00 | 1.456 | 2.57 | 9 | 0.98 | 1.405 | 5.04 | 7.77 | 108 |
+| GJR-GARCH / t | 2.71 | 10 | 1.01 | 1.457 | 2.52 | 8 | 0.98 | 1.407 | 5.04 | 7.27 | 37 |
+| GJR-GARCH / skewed t | 2.67 | 5 | 1.01 | 1.455 | 2.56 | 9 | 0.98 | 1.405 | 5.09 | 7.73 | 157 |
+| EGARCH / t | 2.73 | 11 | 1.01 | 1.462 | 2.52 | 8 | 0.98 | 1.409 | 5.07 | 7.44 | 127 |
+| EGARCH / skewed t | 2.68 | 7 | 1.01 | 1.459 | 2.58 | 8 | 0.98 | 1.408 | 5.10 | 7.95 | 240 |
+| EGARCH / skewed t, lam follows the last shock | 2.70 | 7 | 1.01 | 1.456 | 2.64 | 8 | 0.99 | 1.410 | 5.08 | 7.00 | 222 |
+| EGARCH / skewed t, lam follows the 12-month trend | 2.68 | 5 | 1.01 | 1.458 | 2.60 | 8 | 0.98 | 1.408 | 5.25 | 8.08 | 321 |
+| Robust EGARCH / skewed t, lam follows the 12-month trend | 2.65 | 5 | 1.01 | 1.455 | 2.58 | 8 | 0.99 | 1.406 | 5.46 | 8.35 | 424 |
+| EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.68 | 7 | 1.01 | 1.443 | 2.59 | 8 | 0.98 | 1.395 | 6.32 | 8.83 | 959 |
+| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.65 | 6 | 1.01 | 1.440 | 2.58 | 8 | 0.98 | 1.393 | 6.57 | 9.14 | 1081 |
 
 DM t: Diebold-Mariano test of the FZ0 loss against the 60-day rule with a normal tail, positive = the model is better.
 Markets rejected: Kupiec test of the breach rate at 5 %.
@@ -28,74 +28,74 @@ Markets rejected: Kupiec test of the breach rate at 5 %.
 
 | model | long: breaches % | long: markets rejected | long: loss / ES on breach | long: FZ0 | short: breaches % | short: markets rejected | short: loss / ES on breach | short: FZ0 | long: DM t | short: DM t | log score vs GARCH-t |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 60-day volatility, normal tail | 2.90 | 7 | 1.11 | 1.491 | 2.79 | 6 | 1.08 | 1.447 |  |  |  |
-| 60-day volatility, own past tail | 2.44 | 0 | 1.02 | 1.481 | 2.45 | 0 | 1.01 | 1.444 | 1.77 | 1.08 |  |
-| GARCH / t | 2.69 | 7 | 1.01 | 1.436 | 2.56 | 7 | 0.98 | 1.400 | 4.81 | 7.03 | 0 |
-| GARCH / skewed t | 2.67 | 4 | 1.00 | 1.434 | 2.58 | 9 | 0.98 | 1.397 | 4.86 | 7.55 | 70 |
-| GJR-GARCH / t | 2.69 | 7 | 1.01 | 1.434 | 2.56 | 7 | 0.99 | 1.400 | 4.85 | 6.88 | 32 |
-| GJR-GARCH / skewed t | 2.67 | 5 | 1.00 | 1.432 | 2.58 | 7 | 0.99 | 1.398 | 4.88 | 7.40 | 115 |
-| EGARCH / t | 2.72 | 8 | 1.01 | 1.440 | 2.57 | 8 | 0.99 | 1.402 | 4.70 | 7.17 | 128 |
-| EGARCH / skewed t | 2.67 | 6 | 1.01 | 1.437 | 2.61 | 7 | 0.99 | 1.400 | 4.72 | 7.74 | 203 |
-| EGARCH / skewed t, lam follows the last shock | 2.71 | 5 | 1.01 | 1.434 | 2.65 | 6 | 0.99 | 1.402 | 4.71 | 6.94 | 211 |
-| EGARCH / skewed t, lam follows the 12-month trend | 2.67 | 5 | 1.01 | 1.435 | 2.62 | 7 | 0.99 | 1.399 | 4.90 | 7.85 | 251 |
-| Robust EGARCH / skewed t, lam follows the 12-month trend | 2.65 | 5 | 1.01 | 1.433 | 2.59 | 7 | 0.99 | 1.398 | 5.12 | 8.01 | 306 |
-| EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.69 | 6 | 1.01 | 1.416 | 2.62 | 8 | 0.99 | 1.384 | 6.22 | 8.63 | 827 |
-| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.65 | 6 | 1.01 | 1.413 | 2.58 | 6 | 0.99 | 1.382 | 6.48 | 8.85 | 897 |
-| EGARCH-X / t | 2.67 | 6 | 1.01 | 1.434 | 2.54 | 8 | 0.99 | 1.399 | 4.79 | 7.01 | 268 |
-| EGARCH-X / skewed t | 2.65 | 6 | 1.01 | 1.432 | 2.56 | 8 | 0.99 | 1.397 | 4.76 | 7.55 | 340 |
-| EGARCH-X / skewed t, lam follows the 12-month trend | 2.64 | 5 | 1.01 | 1.431 | 2.57 | 8 | 0.99 | 1.397 | 4.92 | 7.69 | 387 |
-| Robust EGARCH-X + calendar / skewed t, lam follows the 12-month trend | 2.61 | 6 | 1.01 | 1.408 | 2.57 | 7 | 0.99 | 1.379 | 6.38 | 8.78 | 1025 |
-| Realized EGARCH / skewed t | 2.13 | 9 | 0.99 | 1.454 | 2.08 | 12 | 0.97 | 1.426 | 2.70 | 2.45 | -828 |
+| 60-day volatility, normal tail | 2.90 | 7 | 1.11 | 1.492 | 2.78 | 6 | 1.08 | 1.447 |  |  |  |
+| 60-day volatility, own past tail | 2.44 | 0 | 1.02 | 1.482 | 2.45 | 0 | 1.01 | 1.444 | 1.81 | 1.11 |  |
+| GARCH / t | 2.68 | 7 | 1.01 | 1.438 | 2.54 | 7 | 0.98 | 1.400 | 4.86 | 6.95 | 0 |
+| GARCH / skewed t | 2.67 | 4 | 1.00 | 1.435 | 2.58 | 8 | 0.98 | 1.397 | 4.90 | 7.49 | 70 |
+| GJR-GARCH / t | 2.70 | 7 | 1.01 | 1.435 | 2.55 | 7 | 0.99 | 1.401 | 4.90 | 6.82 | 30 |
+| GJR-GARCH / skewed t | 2.67 | 5 | 1.00 | 1.433 | 2.57 | 8 | 0.99 | 1.398 | 4.93 | 7.35 | 112 |
+| EGARCH / t | 2.72 | 8 | 1.01 | 1.441 | 2.56 | 8 | 0.99 | 1.402 | 4.74 | 7.11 | 120 |
+| EGARCH / skewed t | 2.67 | 6 | 1.01 | 1.438 | 2.60 | 7 | 0.99 | 1.400 | 4.76 | 7.70 | 197 |
+| EGARCH / skewed t, lam follows the last shock | 2.71 | 5 | 1.01 | 1.435 | 2.65 | 7 | 0.99 | 1.403 | 4.75 | 6.86 | 203 |
+| EGARCH / skewed t, lam follows the 12-month trend | 2.67 | 5 | 1.01 | 1.437 | 2.61 | 7 | 0.99 | 1.400 | 4.94 | 7.80 | 244 |
+| Robust EGARCH / skewed t, lam follows the 12-month trend | 2.65 | 5 | 1.01 | 1.434 | 2.59 | 7 | 0.99 | 1.398 | 5.15 | 7.94 | 301 |
+| EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.68 | 6 | 1.01 | 1.417 | 2.61 | 8 | 0.99 | 1.385 | 6.25 | 8.53 | 808 |
+| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.65 | 6 | 1.01 | 1.414 | 2.58 | 7 | 0.99 | 1.383 | 6.51 | 8.74 | 879 |
+| EGARCH-X / t | 2.67 | 6 | 1.01 | 1.436 | 2.53 | 8 | 0.99 | 1.399 | 4.79 | 6.95 | 261 |
+| EGARCH-X / skewed t | 2.65 | 6 | 1.01 | 1.434 | 2.56 | 7 | 0.99 | 1.397 | 4.76 | 7.51 | 336 |
+| EGARCH-X / skewed t, lam follows the 12-month trend | 2.63 | 5 | 1.01 | 1.433 | 2.56 | 7 | 0.99 | 1.397 | 4.92 | 7.65 | 382 |
+| Robust EGARCH-X + calendar / skewed t, lam follows the 12-month trend | 2.61 | 6 | 1.01 | 1.410 | 2.56 | 7 | 0.99 | 1.380 | 6.38 | 8.66 | 1007 |
+| Realized EGARCH / skewed t | 2.13 | 9 | 0.99 | 1.455 | 2.08 | 11 | 0.97 | 1.426 | 2.70 | 2.43 | -817 |
 
 ## Tests
 
 | model | against | log score | t | log score 2005-2015 | t 2005-2015 | log score 2016-2026 | t 2016-2026 | long t | long p | short t | short p |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| EGARCH / skewed t | EGARCH / t | 111 | 5.37 | 32 | 2.43 | 79 | 5.01 | 3.01 | 0.003 | 2.06 | 0.040 |
-| EGARCH / skewed t, lam follows the 12-month trend | EGARCH / skewed t | 82 | 5.02 | 59 | 5.10 | 23 | 2.02 | 1.98 | 0.048 | 0.15 | 0.877 |
-| EGARCH / skewed t, lam follows the last shock | EGARCH / skewed t | -16 | -0.40 | -3 | -0.10 | -13 | -0.50 | 2.26 | 0.024 | -1.92 | 0.055 |
-| Robust EGARCH / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 102 | 5.20 | 28 | 2.14 | 74 | 5.10 | 2.83 | 0.005 | 2.54 | 0.011 |
-| EGARCH + calendar / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 650 | 7.58 | 358 | 5.07 | 292 | 6.00 | 4.59 | 0.000 | 4.21 | 0.000 |
-| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 772 | 8.84 | 398 | 5.61 | 374 | 7.34 | 5.50 | 0.000 | 4.81 | 0.000 |
-| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 60-day volatility, normal tail |  |  |  |  |  |  | 6.55 | 0.000 | 9.22 | 0.000 |
-| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 60-day volatility, own past tail |  |  |  |  |  |  | 7.99 | 0.000 | 10.66 | 0.000 |
-| Robust EGARCH-X + calendar / skewed t, lam follows the 12-month trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 128 | 5.29 | 44 | 4.53 | 84 | 3.81 | 3.54 | 0.000 | 2.06 | 0.039 |
+| EGARCH / skewed t | EGARCH / t | 114 | 5.38 | 33 | 2.49 | 80 | 4.95 | 3.02 | 0.003 | 2.16 | 0.030 |
+| EGARCH / skewed t, lam follows the 12-month trend | EGARCH / skewed t | 80 | 4.93 | 58 | 5.04 | 22 | 1.95 | 1.96 | 0.050 | 0.09 | 0.926 |
+| EGARCH / skewed t, lam follows the last shock | EGARCH / skewed t | -19 | -0.49 | -5 | -0.18 | -13 | -0.54 | 2.29 | 0.022 | -2.03 | 0.043 |
+| Robust EGARCH / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 103 | 5.26 | 27 | 2.11 | 76 | 5.20 | 2.94 | 0.003 | 2.58 | 0.010 |
+| EGARCH + calendar / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 638 | 7.36 | 352 | 4.92 | 286 | 5.85 | 4.58 | 0.000 | 4.05 | 0.000 |
+| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | EGARCH / skewed t, lam follows the 12-month trend | 760 | 8.62 | 391 | 5.45 | 369 | 7.20 | 5.49 | 0.000 | 4.69 | 0.000 |
+| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 60-day volatility, normal tail |  |  |  |  |  |  | 6.57 | 0.000 | 9.14 | 0.000 |
+| Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 60-day volatility, own past tail |  |  |  |  |  |  | 8.02 | 0.000 | 10.54 | 0.000 |
+| Robust EGARCH-X + calendar / skewed t, lam follows the 12-month trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 129 | 5.17 | 44 | 4.63 | 84 | 3.69 | 3.26 | 0.001 | 2.00 | 0.045 |
 
 ## Days per 1000 with a move beyond three 60-day volatilities, by the trend of the past year
 
 | sample | drops after a strong rise | drops no trend | drops after a strong fall | jumps after a strong rise | jumps no trend | jumps after a strong fall |
 |---|---|---|---|---|---|---|
-| 1991-2026 | 8.8 | 4.3 | 5.8 | 5.1 | 3.8 | 6.9 |
-| 1991-2004 | 7.2 | 3.7 | 6.3 | 5.3 | 4.9 | 7.2 |
-| 2005-2015 | 9.4 | 4.8 | 4.6 | 3.7 | 2.8 | 6.2 |
-| 2016-2026 | 10.5 | 4.5 | 6.6 | 6.5 | 3.5 | 7.1 |
-| energy | 7.4 | 4.5 | 8.6 | 6.3 | 2.6 | 8.9 |
+| 1991-2026 | 8.7 | 4.3 | 5.8 | 5.1 | 3.8 | 6.8 |
+| 1991-2004 | 7.2 | 3.7 | 6.4 | 5.2 | 5.0 | 7.1 |
+| 2005-2015 | 9.2 | 4.7 | 4.3 | 3.5 | 2.7 | 6.1 |
+| 2016-2026 | 10.3 | 4.5 | 6.6 | 6.5 | 3.5 | 7.0 |
+| energy | 7.1 | 4.4 | 8.3 | 6.0 | 2.8 | 8.3 |
 | metals | 15.3 | 5.1 | 6.3 | 5.6 | 3.6 | 7.9 |
 | grains | 8.7 | 4.7 | 3.2 | 5.4 | 5.5 | 6.1 |
 | livestock | 4.2 | 3.5 | 12.5 | 1.6 | 2.4 | 6.3 |
 | softs | 7.8 | 3.4 | 5.2 | 5.5 | 3.7 | 6.1 |
 
-Large drops after a strong rise against no trend: 2.06 times as many, 90 % interval 1.69 to 2.49
-(blocks of four quarters); more in 26 of 28 markets. `l_trend` is negative in 26 of them.
+Large drops after a strong rise against no trend: 2.05 times as many, 90 % interval 1.68 to 2.48
+(blocks of four quarters); more in 25 of 28 markets. `l_trend` is negative in 26 of them.
 
 ## Limits by the direction of the position
 
 | position | model | breaches % | loss / ES on breach |
 |---|---|---|---|
-| with a strong trend | 60-day volatility, normal tail | 3.51 | 1.155 |
-| with a strong trend | 60-day volatility, own past tail | 3.13 | 1.051 |
-| with a strong trend | EGARCH / skewed t | 3.21 | 1.020 |
-| with a strong trend | EGARCH / skewed t, lam follows the 12-month trend | 3.03 | 1.009 |
-| with a strong trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.93 | 1.011 |
-| against a strong trend | 60-day volatility, normal tail | 3.15 | 1.099 |
-| against a strong trend | 60-day volatility, own past tail | 2.73 | 1.020 |
-| against a strong trend | EGARCH / skewed t | 2.63 | 0.979 |
-| against a strong trend | EGARCH / skewed t, lam follows the 12-month trend | 2.84 | 0.990 |
-| against a strong trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.81 | 0.997 |
-| no strong trend | 60-day volatility, normal tail | 2.57 | 1.089 |
-| no strong trend | 60-day volatility, own past tail | 2.22 | 1.000 |
-| no strong trend | EGARCH / skewed t | 2.48 | 0.994 |
-| no strong trend | EGARCH / skewed t, lam follows the 12-month trend | 2.48 | 0.993 |
+| with a strong trend | 60-day volatility, normal tail | 3.49 | 1.153 |
+| with a strong trend | 60-day volatility, own past tail | 3.10 | 1.050 |
+| with a strong trend | EGARCH / skewed t | 3.18 | 1.019 |
+| with a strong trend | EGARCH / skewed t, lam follows the 12-month trend | 3.00 | 1.008 |
+| with a strong trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.91 | 1.011 |
+| against a strong trend | 60-day volatility, normal tail | 3.14 | 1.095 |
+| against a strong trend | 60-day volatility, own past tail | 2.72 | 1.015 |
+| against a strong trend | EGARCH / skewed t | 2.61 | 0.976 |
+| against a strong trend | EGARCH / skewed t, lam follows the 12-month trend | 2.82 | 0.986 |
+| against a strong trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.79 | 0.994 |
+| no strong trend | 60-day volatility, normal tail | 2.57 | 1.090 |
+| no strong trend | 60-day volatility, own past tail | 2.22 | 1.002 |
+| no strong trend | EGARCH / skewed t | 2.49 | 0.994 |
+| no strong trend | EGARCH / skewed t, lam follows the 12-month trend | 2.49 | 0.994 |
 | no strong trend | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 2.48 | 0.995 |
 
 ## Limits by kind of day
@@ -116,15 +116,15 @@ Long and short positions together; one day of one market counts once in `days`.
 | EIA gas storage | 60-day volatility, normal tail | 1123 | 3.03 | 1.127 |
 | EIA gas storage | EGARCH / skewed t, lam follows the 12-month trend | 1123 | 3.12 | 1.011 |
 | EIA gas storage | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 1123 | 1.83 | 1.009 |
-| EIA petroleum | 60-day volatility, normal tail | 5354 | 2.97 | 1.090 |
-| EIA petroleum | EGARCH / skewed t, lam follows the 12-month trend | 5354 | 2.60 | 0.990 |
-| EIA petroleum | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 5354 | 2.13 | 0.987 |
-| after a weekend or holiday | 60-day volatility, normal tail | 32799 | 3.45 | 1.124 |
-| after a weekend or holiday | EGARCH / skewed t, lam follows the 12-month trend | 32799 | 3.26 | 1.010 |
-| after a weekend or holiday | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 32799 | 2.54 | 1.005 |
-| other days | 60-day volatility, normal tail | 106342 | 2.54 | 1.092 |
-| other days | EGARCH / skewed t, lam follows the 12-month trend | 106342 | 2.34 | 0.980 |
-| other days | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 106342 | 2.67 | 0.997 |
+| EIA petroleum | 60-day volatility, normal tail | 5354 | 2.93 | 1.087 |
+| EIA petroleum | EGARCH / skewed t, lam follows the 12-month trend | 5354 | 2.58 | 0.986 |
+| EIA petroleum | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 5354 | 2.03 | 0.984 |
+| after a weekend or holiday | 60-day volatility, normal tail | 32750 | 3.43 | 1.123 |
+| after a weekend or holiday | EGARCH / skewed t, lam follows the 12-month trend | 32750 | 3.24 | 1.011 |
+| after a weekend or holiday | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 32750 | 2.52 | 1.005 |
+| other days | 60-day volatility, normal tail | 107002 | 2.54 | 1.092 |
+| other days | EGARCH / skewed t, lam follows the 12-month trend | 107002 | 2.34 | 0.980 |
+| other days | Robust EGARCH + calendar / skewed t, lam follows the 12-month trend | 107002 | 2.68 | 0.997 |
 
 ## Days of Grain Stocks, by market
 
@@ -164,10 +164,10 @@ Long and short positions together; one day of one market counts once in `days`.
 
 | market | mu | omega | alpha | beta | gamma | nu | lam | l_trend | d_gap | d_wasde | d_crop_survey | d_grain_stocks | d_eia | robust t of l_trend |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| WTI crude | 0.006 | 0.019 | 0.085 | 0.987 | -0.023 | 7.698 | -0.097 | -0.026 | 0.175 |  |  |  | 0.149 | -1.851 |
+| WTI crude | 0.007 | 0.018 | 0.082 | 0.988 | -0.023 | 7.889 | -0.095 | -0.026 | 0.225 |  |  |  | 0.214 | -1.752 |
 | Brent crude | 0.027 | 0.016 | 0.086 | 0.988 | -0.020 | 7.204 | -0.068 | -0.049 | 0.184 |  |  |  | 0.171 | -3.596 |
-| ULSD | 0.028 | 0.017 | 0.086 | 0.987 | -0.006 | 8.087 | -0.036 | -0.019 | 0.192 |  |  |  | 0.256 | -1.149 |
-| RBOB gasoline | 0.049 | 0.024 | 0.085 | 0.984 | -0.033 | 10.423 | -0.118 | -0.062 | 0.204 |  |  |  | 0.378 | -2.668 |
+| ULSD | 0.027 | 0.016 | 0.084 | 0.987 | -0.005 | 8.513 | -0.034 | -0.019 | 0.203 |  |  |  | 0.253 | -1.233 |
+| RBOB gasoline | 0.041 | 0.023 | 0.082 | 0.985 | -0.030 | 11.103 | -0.122 | -0.059 | 0.148 |  |  |  | 0.337 | -2.738 |
 | Gasoil | 0.023 | 0.013 | 0.081 | 0.990 | -0.007 | 8.615 | -0.041 | -0.053 | 0.138 |  |  |  | 0.039 | -4.316 |
 | Natural gas | -0.029 | 0.032 | 0.096 | 0.985 | 0.018 | 10.524 | 0.023 | -0.042 | 0.495 |  |  |  | 0.409 | -2.751 |
 | Gold | 0.005 | -0.001 | 0.061 | 0.994 | 0.019 | 4.603 | -0.030 | -0.094 | 0.097 |  |  |  |  | -6.850 |

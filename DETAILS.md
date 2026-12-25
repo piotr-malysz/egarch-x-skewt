@@ -2,7 +2,7 @@
 
 The short version is in [README.md](README.md). This file holds the full write-up.
 
-Contents: [Files](#files) · [Usage](#usage) · [Data](#data) · [Model](#model) · [Results](#results) · [Tried and dropped](#tried-and-dropped) · [What this means for a portfolio manager](#what-this-means-for-a-portfolio-manager) · [Limitations](#limitations) · [References](#references)
+Contents: [Files](#files) · [Usage](#usage) · [Data](#data) · [Model](#model) · [Results](#results) · [Tried and dropped](#tried-and-dropped) · [What this means for a portfolio manager](#what-this-means-for-a-portfolio-manager) · [Limitations](#limitations) · [Corrections](#corrections) · [References](#references)
 
 ## Files
 
@@ -21,7 +21,7 @@ data/, output/   downloads and your own reports, not in git
 | `events.py`, `usda_reports.csv` | The calendar: report days, days since the last close, the next session of each market |
 | `filters.py` | Variance filters: GARCH and GJR, EGARCH-X with calendar, robust update and moving skewness, Realized EGARCH |
 | `models.py` | The list of models with bounds and starting values, and maximum likelihood |
-| `data.py` | 28 markets: pinned closes, Yahoo highs and lows, volatility and trend, model inputs |
+| `data.py`, `roll_returns.csv` | 28 markets: pinned closes, returns of roll days, Yahoo highs and lows, volatility and trend, model inputs |
 | `forecasts.py` | Forecasts re-estimated every January, and the 60-day rule |
 | `stats.py` | Robust standard errors, Kupiec, Christoffersen, Fissler-Ziegel, Diebold-Mariano |
 | `evaluation.py`, `report.py`, `plotting.py` | Scores, tables and charts of the study |
@@ -46,7 +46,7 @@ Options of `skewrisk limits`:
 | `--book FILE` | columns `market` (code such as CL) and `position` (notional in % of capital, negative = short) |
 | `--limit 2` | largest loss of the book on a bad day, % of capital |
 | `--budget 0.5` | largest loss of one market on a bad day, % of capital |
-| `--prices FILE` | your own roll-adjusted closes: dates in the first column, market codes as headers |
+| `--prices FILE` | your own roll-adjusted closes: dates in the first column, market codes as headers; nothing is filled in them |
 | `--ranges` | adds the daily high-low range from Yahoo in the 19 markets where it is usable, up to the last close |
 | `--out FOLDER` | where the tables go: `limits.csv`, `reports.csv`, `book.csv` |
 
@@ -60,7 +60,15 @@ LC, FC, LH (livestock); SB, QW, KC, CC, QC, CT (softs).
 ## Data
 
 - **Closes:** first generic futures, roll-adjusted, from January 1990 (RBOB from October 2005) to 10 July 2026. Unchanged closes
-  are treated as stale and dropped.
+  are treated as stale and dropped, except those of the next point.
+- **Roll days of WTI, RBOB and ULSD:** on the first session after a contract expires the file repeats the last price of these
+  three. The return of that day is computed instead from the EIA's daily futures settlements: contract 1 on the day over
+  contract 2 on the session before, which are the same contract. This adds 548 returns for WTI, 329 for ULSD and 207 for RBOB.
+  `skewrisk/roll_returns.csv` lists both settlements behind each filled day; the ones marked `repeat`, nine in ten before 1994,
+  are other days on which the file repeats a price. The table comes from `fill_missing` in
+  [refining-margins](https://github.com/piotr-malysz/refining-margins), which checks it against the file. Where the EIA lacks
+  one of the two prices the day stays missing: 158 ULSD roll days (144 of them before 2004), 17 for WTI, 6 for RBOB and every
+  roll day after April 2024, when the EIA stopped publishing futures prices.
 - **Ranges:** Yahoo's continuous contracts. Their closes jump on roll days, but the range inside one session does not,
   so only the Garman-Klass variance of the session is used. A market needs a high above the low on 80% of sessions since
   2005; 19 pass. Dates were checked: same-day returns of the two sources correlate at 0.65 to 1.00, neighbouring days
@@ -110,34 +118,34 @@ the evolution; a report that never falls on a session of a market keeps an effec
 
 ### Models against the rule, all 28 markets
 
-148,498 forecasts per model. FZ0 is the joint loss of VaR and expected shortfall (lower is better); DM t compares it with the
+149,109 forecasts per model. FZ0 is the joint loss of VaR and expected shortfall (lower is better); DM t compares it with the
 60-day rule.
 
 | Model | Beyond the limit, long / short | Loss on breach / promised | Markets rejected | DM t | Log score vs GARCH-t |
 |---|---|---|---|---|---|
-| 60-day volatility, normal tail | 2.88% / 2.79% | 1.13 / 1.08 | 10 / 8 | | |
-| 60-day volatility, own past tail | 2.43% / 2.50% | 1.02 / 1.01 | 0 / 0 | 2.1 / 0.7 | |
-| GARCH, t | 2.69% / 2.52% | 1.01 / 0.98 | 9 / 8 | 4.9 / 7.4 | 0 |
-| GARCH, skewed t | 2.66% / 2.57% | 1.01 / 0.98 | 4 / 10 | 5.0 / 7.8 | +108 |
-| GJR-GARCH, skewed t | 2.67% / 2.57% | 1.01 / 0.98 | 5 / 8 | 5.1 / 7.8 | +160 |
-| EGARCH, t | 2.73% / 2.53% | 1.01 / 0.98 | 11 / 8 | 5.0 / 7.5 | +134 |
-| EGARCH, skewed t | 2.68% / 2.59% | 1.01 / 0.98 | 7 / 8 | 5.1 / 8.0 | +245 |
-| EGARCH, skewed t, skewness follows the trend | 2.68% / 2.60% | 1.01 / 0.98 | 5 / 8 | 5.2 / 8.1 | +328 |
-| ... with the robust update | 2.65% / 2.58% | 1.01 / 0.99 | 5 / 8 | 5.4 / 8.4 | +429 |
-| ... with the calendar | 2.68% / 2.59% | 1.01 / 0.98 | 7 / 8 | 6.3 / 8.9 | +978 |
-| **... with both: the market model** | 2.65% / 2.58% | 1.01 / 0.98 | 6 / 7 | **6.5 / 9.2** | **+1099** |
+| 60-day volatility, normal tail | 2.88% / 2.78% | 1.13 / 1.08 | 10 / 8 | | |
+| 60-day volatility, own past tail | 2.43% / 2.50% | 1.02 / 1.01 | 0 / 0 | 2.2 / 0.8 | |
+| GARCH, t | 2.69% / 2.51% | 1.01 / 0.98 | 9 / 8 | 5.0 / 7.3 | 0 |
+| GARCH, skewed t | 2.66% / 2.57% | 1.00 / 0.98 | 4 / 9 | 5.0 / 7.8 | +108 |
+| GJR-GARCH, skewed t | 2.67% / 2.56% | 1.01 / 0.98 | 5 / 9 | 5.1 / 7.7 | +157 |
+| EGARCH, t | 2.73% / 2.52% | 1.01 / 0.98 | 11 / 8 | 5.1 / 7.4 | +127 |
+| EGARCH, skewed t | 2.68% / 2.58% | 1.01 / 0.98 | 7 / 8 | 5.1 / 7.9 | +240 |
+| EGARCH, skewed t, skewness follows the trend | 2.68% / 2.60% | 1.01 / 0.98 | 5 / 8 | 5.3 / 8.1 | +321 |
+| ... with the robust update | 2.65% / 2.58% | 1.01 / 0.99 | 5 / 8 | 5.5 / 8.4 | +424 |
+| ... with the calendar | 2.68% / 2.59% | 1.01 / 0.98 | 7 / 8 | 6.3 / 8.8 | +959 |
+| **... with both: the market model** | 2.65% / 2.58% | 1.01 / 0.98 | 6 / 8 | **6.6 / 9.1** | **+1081** |
 
 - **The GARCH variance does most of the work.** Any member of the family lowers the loss of the limits by 3 to 4%.
-- **The calendar comes second.** It brings the gain to 4.7% for longs and 4.0% for shorts: +650 log points (t = 7.6; +358 in
-  2005-2015, +292 in 2016-2026), FZ0 t = 4.6 and 4.2.
-- **The robust update adds a little everywhere:** +102 log points without the calendar (t = 5.2), FZ0 t = 2.8 and 2.5.
-- **Both together** gain 772 log points over the model without them (t = 8.8) and lead in 23 of 28 markets: corn +157,
+- **The calendar comes second.** It brings the gain to 4.7% for longs and 3.9% for shorts: +638 log points (t = 7.4; +352 in
+  2005-2015, +286 in 2016-2026), FZ0 t = 4.6 and 4.1.
+- **The robust update adds a little everywhere:** +103 log points without the calendar (t = 5.3), FZ0 t = 2.9 and 2.6.
+- **Both together** gain 760 log points over the model without them (t = 8.6) and lead in 23 of 28 markets: corn +157,
   soybeans +107, natural gas +84, Chicago wheat +70. The five that lose, gasoil most, lose at most 5 points.
-- **Hansen's skewness adds to it.** Against the symmetric t: +111 log points (t = 5.4), FZ0 t = 3.0 for longs and 2.1 for shorts.
-- **Following the trend adds more to the density than to the limits:** +82 log points over constant skewness (t = 5.0), but
-  the limit loss improves only for longs, and barely (t = 2.0, p = 0.048; shorts p = 0.88).
+- **Hansen's skewness adds to it.** Against the symmetric t: +114 log points (t = 5.4), FZ0 t = 3.0 for longs and 2.2 for shorts.
+- **Following the trend adds more to the density than to the limits:** +80 log points over constant skewness (t = 4.9), but
+  the limit loss improves only for longs, and barely (t = 2.0, p = 0.050; shorts p = 0.93).
 - **Correct on average is not accurate.** The rule with the market's own past tail is never rejected on coverage, because its
-  multiple is set to be right on average. The model still beats it clearly (DM t = 8.0 and 10.7): it knows when.
+  multiple is set to be right on average. The model still beats it clearly (DM t = 8.0 and 10.5): it knows when.
 
 ![Model comparison](figures/model_comparison.png)
 
@@ -151,9 +159,9 @@ Long and short positions together. "Days" counts one market on one day.
 | WASDE with crop surveys, August to November | 738 | 6.4% | 6.4% | **1.6%** |
 | other WASDE | 1,359 | 2.8% | 3.0% | 2.8% |
 | EIA gas storage | 1,123 | 3.0% | 3.1% | 1.8% |
-| EIA petroleum | 5,354 | 3.0% | 2.6% | 2.1% |
-| after a weekend or holiday | 32,799 | 3.4% | 3.3% | **2.5%** |
-| other days | 106,342 | 2.5% | 2.3% | 2.7% |
+| EIA petroleum | 5,354 | 2.9% | 2.6% | 2.0% |
+| after a weekend or holiday | 32,750 | 3.4% | 3.2% | **2.5%** |
+| other days | 107,002 | 2.5% | 2.3% | 2.7% |
 
 ![Report days](figures/report_days.png)
 
@@ -162,7 +170,7 @@ Long and short positions together. "Days" counts one market on one day.
   order of reports for the variance of corn, soybeans and wheat.
 - **How much lower the limit is, against an ordinary day:** Grain Stocks 60% in corn, 52% in soybeans, 45% in Chicago wheat;
   WASDE with crop surveys 48% in corn and soybeans; a Monday 15% in corn, 24% in natural gas; the EIA report 18% in natural
-  gas, 7% in WTI. A WASDE outside the survey months moves little on its own.
+  gas, 10% in WTI. A WASDE outside the survey months moves little on its own.
 - **The effect is stable.** The squared shock of corn on Grain Stocks days was 6.5 times the expected one in 2005-2010, 8.2 times
   in 2011-2018 and 6.7 times in 2019-2026.
 - **Part of the fat tails of crops was the calendar.** Once it is known, the degrees of freedom of corn rise from 8 to 15, of
@@ -173,8 +181,8 @@ Long and short positions together. "Days" counts one market on one day.
 
 ### The daily range, 19 markets
 
-The range adds 128 log points to the market model (t = 5.3) and lowers the loss of the limits by 0.3% for longs (t = 3.5) and
-0.2% for shorts (t = 2.1). `skewrisk limits --ranges` uses it. The default uses closes only, because the gain in the limits is
+The range adds 129 log points to the market model (t = 5.2) and lowers the loss of the limits by 0.3% for longs (t = 3.3) and
+0.2% for shorts (t = 2.0). `skewrisk limits --ranges` uses it. The default uses closes only, because the gain in the limits is
 small and depends on Yahoo's bars.
 
 ### Tails and the trend
@@ -183,10 +191,10 @@ Days per 1000 with a move beyond three 60-day volatilities:
 
 | Sample | Drops: after a rise | no trend | after a fall | Jumps: after a rise | no trend | after a fall |
 |---|---|---|---|---|---|---|
-| 1991-2026 | **8.8** | 4.3 | 5.8 | 5.1 | 3.8 | **6.9** |
-| 1991-2004 | 7.2 | 3.7 | 6.3 | 5.3 | 4.9 | 7.2 |
-| 2005-2015 | 9.4 | 4.8 | 4.6 | 3.7 | 2.8 | 6.2 |
-| 2016-2026 | 10.5 | 4.5 | 6.6 | 6.5 | 3.5 | 7.1 |
+| 1991-2026 | **8.7** | 4.3 | 5.8 | 5.1 | 3.8 | **6.8** |
+| 1991-2004 | 7.2 | 3.7 | 6.4 | 5.2 | 5.0 | 7.1 |
+| 2005-2015 | 9.2 | 4.7 | 4.3 | 3.5 | 2.7 | 6.1 |
+| 2016-2026 | 10.3 | 4.5 | 6.6 | 6.5 | 3.5 | 7.0 |
 | metals | 15.3 | 5.1 | 6.3 | 5.6 | 3.6 | 7.9 |
 | livestock | 4.2 | 3.5 | 12.5 | 1.6 | 2.4 | 6.3 |
 
@@ -202,24 +210,27 @@ Two books of 27 markets with equal 60-day volatility per market, rebalanced ever
 
 | Book | Forecast | Beyond the limit | p coverage | Loss on breach / promised | DM t |
 |---|---|---|---|---|---|
-| Trend-following | 60-day rule | 3.02% | 0.026 | 1.10 | |
-| Trend-following | GARCH, skewed t | 2.83% | 0.156 | 1.05 | 0.8 |
-| Long-only | 60-day rule | 3.02% | 0.026 | 1.16 | |
-| Long-only | GARCH, skewed t | 2.81% | 0.184 | 1.07 | 2.2 |
+| Trend-following | 60-day rule | 3.09% | 0.013 | 1.10 | |
+| Trend-following | GARCH, skewed t | 2.92% | 0.076 | 1.04 | 0.6 |
+| Long-only | 60-day rule | 3.05% | 0.021 | 1.15 | |
+| Long-only | GARCH, skewed t | 2.87% | 0.110 | 1.06 | 2.2 |
 
-In the long-only book the rule's breaches also come in clusters (Christoffersen independence test, p = 0.005); the model's
-do not (p = 0.87). In the trend book neither clusters clearly (p = 0.09 and 0.12).
+In both books the rule's breaches also come in clusters (Christoffersen independence test, p = 0.049 for the trend book
+and 0.005 for the long-only one); the model's do not (p = 0.15 and 0.94).
 
 Cash for margin calls: the worst point of the next 21 sessions, 222 windows. The rule here is the usual end-of-month VaR.
 
 | Book | Forecast | 95% cash too small | 99% cash too small |
 |---|---|---|---|
-| Trend-following | rule / model | 10.4% / 7.2% | 1.8% / 2.3% |
+| Trend-following | rule / model | 9.9% / 6.8% | 2.7% / 2.3% |
 | Long-only | rule / model | 11.3% / 9.5% | 4.1% / 3.2% |
 
 Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Read it as a minimum.
 
 ## Tried and dropped
+
+These tests were not repeated after the [correction](#corrections) of 25 December 2026, except the skewness that follows the
+last shock and Realized EGARCH.
 
 - **A calendar for the whole book.** Estimated on the book's own P&L, a weekend and Grain Stocks have clear effects, but the
   limits of the two books are no better (DM t = 0.2 and -0.7 against the GARCH without it). A book of 27 markets dilutes one
@@ -238,12 +249,12 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 - **The average of the limits of the EGARCH and the GJR-GARCH** was slightly better than the EGARCH alone (DM t = 3.2 and 3.5,
   before the calendar). Left out to keep one model per market.
 - **Skewness that follows the last shock.** In soybeans one parameter raised the in-sample log likelihood by 23 points. Out of
-  sample it loses 16 points over 28 markets. It was tested together with the trend, so the trend is the better of two tries.
+  sample it loses 19 points over 28 markets. It was tested together with the trend, so the trend is the better of two tries.
 - **A joint model of the book** from the market models and the past ranks of their shocks. No more accurate than the 60-day
   rule for either book, with histories of 250 to 2000 sessions. Not in the code.
 - **An EGARCH on the book.** No better than the simpler GARCH(1,1). Not in the code.
 - **Realized EGARCH**, the best variance model for SPY. It gains in energy and loses heavily in grains, where the
-  link between range and variance runs into its bound; over 19 markets it is 828 log points behind GARCH-t.
+  link between range and variance runs into its bound; over 19 markets it is 817 log points behind GARCH-t.
 - **The SPY study** this repository started from, with time-varying degrees of freedom, is in the git history (`0e39d07`).
 
 ## What this means for a portfolio manager
@@ -270,12 +281,32 @@ Neither is good enough: the model's 99% cash fell short in 2 to 3% of months. Re
 - **The bad day of the book does not know the calendar.** A book concentrated in crops loses more on a report day than it says;
   the list of coming reports shows by how much each limit falls.
 - **One effect per report for all years.** Surprises differ, and options may know more about the next one.
-- **Prices end on 10 July 2026**, and the report is only as current as the closes it is given.
+- **Prices end on 10 July 2026**, and the report is only as current as the closes it is given. WTI, RBOB and ULSD have no return
+  on roll days after April 2024, about 12 a year each.
 - **Front contracts only.** Deferred contracts usually move less, so limits for them are cautious.
 - **Log returns are read as percentage moves.** For a 10% move the difference is about half a point.
 - **Limits per market ignore the other positions**; the book section covers them together.
 - **Daily price limits** in grains, livestock and cotton spread large moves over several days, which one-day limits miss.
 - **Costs, liquidity and exchange margin changes** are not modelled.
+
+## Corrections
+
+**25 December 2026.** The returns of WTI, RBOB and ULSD on roll days, which the price file lacks, were filled in
+([Data](#data)). The models of these three markets were estimated again; the other 25 keep their returns and forecasts. The
+code before this change still gives the tables published before exactly, so every difference comes from the fill.
+
+| Measure | Before | Now |
+|---|---|---|
+| Forecasts per model | 148,498 | 149,109 |
+| Market model against the 60-day rule, DM t, long / short | 6.5 / 9.2 | 6.6 / 9.1 |
+| Gain of the calendar, log points | 650 (t = 7.6) | 638 (t = 7.4) |
+| Gain of skewness that follows the trend, log points | 82 (t = 5.0) | 80 (t = 4.9) |
+| Large drops after a strong rise against no trend | 2.06 times, more in 26 of 28 markets | 2.05 times, more in 25 of 28 |
+| 60-day rule, days beyond the limit, trend-following / long-only book | 3.02% / 3.02% | 3.09% / 3.05% |
+| GARCH with skewed t, the same | 2.83% / 2.81% | 2.92% / 2.87% |
+| Cut of the WTI limit on the day of the EIA report | 7% | 10% |
+
+No conclusion changed.
 
 ## References
 

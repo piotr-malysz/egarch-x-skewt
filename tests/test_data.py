@@ -69,3 +69,28 @@ def test_bars_are_downloaded_again_only_when_too_old(tmp_path, monkeypatch):
     assert len(calls) == 1
     data.fetch_bars("CL=F", until="2026-04-15")
     assert len(calls) == 2
+
+
+def test_roll_returns_are_those_of_one_contract():
+    assert data.sha256(data.ROLL_RETURNS) == "d5b5e33886e57e9dd1adc37747f4ae3ce0da03dbd1b8b71c5517b343b469cb26"
+    table = pd.read_csv(data.ROLL_RETURNS, parse_dates=["date"]).set_index(["date", "market"])
+    assert (table[["settlement", "before"]] > 0).all().all() and not table.index.duplicated().any()
+    # 1 March 2022: the April ULSD contract went from 2.931 (contract 2 on 28 February) to 3.151 (contract 1)
+    day = table.loc[(pd.Timestamp("2022-03-01"), "HO1 Comdty")]
+    assert day.kind == "roll" and (day.before, day.settlement) == (2.931, 3.151)
+    r = data.roll_returns()
+    assert set(r) == {"CL", "HO", "XB"} and r.loc["2022-03-01", "HO"] == pytest.approx(100 * np.log(3.151 / 2.931))
+
+
+def test_only_the_pinned_file_gets_the_returns_of_roll_days(tmp_path, monkeypatch):
+    days = "2022-02-25,100,50\n2022-02-28,102,51\n2022-03-01,102,51\n2022-03-02,110,52\n"
+    pinned, own = tmp_path / "pinned.csv", tmp_path / "own.csv"
+    pinned.write_text("date,HO1 Comdty,NG1 Comdty\n" + days)
+    own.write_text("date,HO,NG\n" + days)
+    monkeypatch.setattr(data, "download_prices", lambda: pinned)
+    r, mine = data.load_returns(), data.load_returns(own)
+    # ULSD rolled on 1 March and the table has its return; gas repeats a close too and stays stale
+    assert r.loc["2022-03-01", "HO"] == pytest.approx(100 * np.log(3.151 / 2.931))
+    assert "2022-03-01" not in mine.index and "2022-03-01" not in r["NG"].dropna().index
+    # every other return is the one of the closes
+    pd.testing.assert_frame_equal(r.drop(pd.Timestamp("2022-03-01")), mine)

@@ -11,12 +11,12 @@ other WASDE,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend
 EIA gas storage,"60-day volatility, normal tail",1123,3.0276,1.1273
 EIA gas storage,"EGARCH / skewed t, lam follows the 12-month trend",1123,3.1167,1.0112
 EIA gas storage,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",1123,1.8255,1.0087
-EIA petroleum,"60-day volatility, normal tail",5354,2.9697,1.0903
-EIA petroleum,"EGARCH / skewed t, lam follows the 12-month trend",5354,2.5962,0.9901
-EIA petroleum,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",5354,2.1292,0.9865
-after a weekend or holiday,"60-day volatility, normal tail",32799,3.4468,1.1237
-after a weekend or holiday,"EGARCH / skewed t, lam follows the 12-month trend",32799,3.2592,1.0105
-after a weekend or holiday,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",32799,2.5397,1.0055
-other days,"60-day volatility, normal tail",106342,2.5404,1.0923
-other days,"EGARCH / skewed t, lam follows the 12-month trend",106342,2.3382,0.9797
-other days,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",106342,2.6711,0.9974
+EIA petroleum,"60-day volatility, normal tail",5354,2.9324,1.0869
+EIA petroleum,"EGARCH / skewed t, lam follows the 12-month trend",5354,2.5775,0.9861
+EIA petroleum,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",5354,2.0265,0.9844
+after a weekend or holiday,"60-day volatility, normal tail",32750,3.4336,1.1233
+after a weekend or holiday,"EGARCH / skewed t, lam follows the 12-month trend",32750,3.2366,1.0107
+after a weekend or holiday,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",32750,2.5206,1.0052
+other days,"60-day volatility, normal tail",107002,2.5434,1.0922
+other days,"EGARCH / skewed t, lam follows the 12-month trend",107002,2.3439,0.9795
+other days,"Robust EGARCH + calendar / skewed t, lam follows the 12-month trend",107002,2.6785,0.9974

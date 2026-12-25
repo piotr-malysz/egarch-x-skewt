@@ -21,18 +21,19 @@ A bad day is the average of the worst 2.5% of days (expected shortfall 97.5%).
 | Days beyond the limit when Grain Stocks come out, 9 crops | 12.6% | **3.1%** |
 | ... on WASDE days with crop surveys, August to November | 6.4% | **1.6%** |
 | ... in the first session after a weekend or holiday | 3.4% | **2.5%** |
-| Position with a strong trend: days beyond the limit, loss | 3.5%, 16% larger | **2.9%, 1% larger** |
+| Position with a strong trend: days beyond the limit, loss | 3.5%, 15% larger | **2.9%, 1% larger** |
 
-- **The model beats the rule on both sides:** Diebold-Mariano t = 6.5 for longs and 9.2 for shorts on the joint loss of
+- **The model beats the rule on both sides:** Diebold-Mariano t = 6.6 for longs and 9.1 for shorts on the joint loss of
   VaR and expected shortfall. Most of this comes from the GARCH variance; the calendar adds the next largest part.
-- **The calendar is worth more than any change to the density:** 650 log points (t = 7.6), in both halves of the sample.
+- **The calendar is worth more than any change to the density:** 638 log points (t = 7.4), in both halves of the sample.
   Crops gain most, then natural gas. On Grain Stocks days the limit for corn is 60% lower than on an ordinary day.
-- **A robust update adds 121 log points on top** (t = 5.9): one extreme day raises the next forecasts less.
-- **The tail grows against the trend.** Drops beyond three volatilities: 8.8 per 1000 days after a strong rise, 4.3
-  without a trend, a ratio of 2.1 (90% interval 1.7 to 2.5), higher in 26 of 28 markets and in every period and sector.
-  Skewness that follows the trend improves the density forecast by 82 log points over constant skewness (t = 5.0).
-- **For a whole book** the rule's coverage is rejected for a trend-following and a long-only book (3.0%, p = 0.03) and
-  the model's is not (2.8%). The gain in accuracy is significant only for the long-only book (t = 2.2, against 0.8).
+- **A robust update adds 122 log points on top** (t = 5.9): one extreme day raises the next forecasts less.
+- **The tail grows against the trend.** Drops beyond three volatilities: 8.7 per 1000 days after a strong rise, 4.3
+  without a trend, a ratio of 2.0 (90% interval 1.7 to 2.5), higher in 25 of 28 markets and in every period and sector.
+  Skewness that follows the trend improves the density forecast by 80 log points over constant skewness (t = 4.9).
+- **For a whole book** the rule's coverage is rejected for a trend-following and a long-only book (3.1% and 3.0%, p = 0.01
+  and 0.02) and the model's is not (2.9% in both). The gain in accuracy is significant only for the long-only book
+  (t = 2.2, against 0.6).
 
 ![Report days](figures/report_days.png)
 
@@ -56,7 +57,7 @@ Two extracts for the example book, for Monday 13 July 2026:
 
 | Market | Trend | Bad day long / short | Max long / short, % of capital | Max by the rule |
 |---|---|---|---|---|
-| RBOB gasoline | 1.4 | 7.8% / 6.3% | 6.4 / 7.9 | 7.8 |
+| RBOB gasoline | 1.4 | 7.6% / 6.2% | 6.6 / 8.1 | 7.8 |
 | Gold | 0.6 | 4.7% / 4.2% | 10.7 / 12.0 | 11.8 |
 | Arabica coffee | 0.7 | 13.8% / 13.9% | 3.6 / 3.6 | 6.8 |
 
@@ -96,5 +97,6 @@ lam_t   = 0.9 tanh(atanh(lam / 0.9) + l_trend trend_{t-1})
 
 Roll-adjusted futures closes from Artur Sepp's
 [TrendFollowingSystems](https://github.com/ArturSepp/TrendFollowingSystems), downloaded from a pinned commit, checked against
-a SHA-256 hash and not redistributed; highs and lows from Yahoo Finance; report dates from the USDA and the EIA. Code: MIT.
-Not investment advice.
+a SHA-256 hash and not redistributed; the returns that it lacks for WTI, RBOB and ULSD on roll days from the EIA's futures
+settlements (`skewrisk/roll_returns.csv`); highs and lows from Yahoo Finance; report dates from the USDA and the EIA. Code:
+MIT. Not investment advice.
