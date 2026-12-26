@@ -54,6 +54,20 @@ def test_book_parts_add_up_and_risk_scales_with_the_book(returns):
             assert scaled[k] == pytest.approx(size * total[k], rel=1e-3)
 
 
+def test_the_smaller_limit_sets_the_size_of_the_book():
+    used = pd.Series({"KC": 110.6, "GC": 65.7, "CO": 0.0})
+    assert limits.room(1.08, 2.0, used) == (pytest.approx(100 / 110.6), "KC")  # the book alone would allow 1.85
+    assert limits.room(1.08, 2.0, used / 4) == (pytest.approx(2.0 / 1.08), None)
+
+
+def test_a_market_over_its_limit_keeps_the_book_from_growing(returns):
+    tables, total, text = limits.report(returns, pd.Series({"CL": 40.0, "S": -1.0}), limit=50.0, budget=0.5)
+    used = tables["limits"].loc["CL", "used %"]
+    assert total["bad day"] < 50.0 and used > 100.0
+    assert "BREACHED: WTI crude (40 held" in text
+    assert f"{100 / used:.2f}   times today's size at most, set by WTI crude" in text
+
+
 def test_one_session_simulation_matches_the_formula(returns):
     x = limits.book_history(returns, pd.Series({"CL": 10.0, "S": 10.0})).sum(axis=1).to_numpy()
     q = limits.fit_book(x)

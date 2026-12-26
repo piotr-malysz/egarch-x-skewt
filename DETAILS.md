@@ -269,7 +269,9 @@ last shock and Realized EGARCH.
 4. **Watch the gap to the rule.** Where volatility has just jumped (coffee in July 2026) the model allows about half of what the
    60-day rule does; where it has calmed down (natural gas) 15% more, even for a Monday.
 5. **For the book as a whole the 60-day rule on today's positions is a fair first check.** The report prints both.
-6. **Keep more cash than the 99% figure.** It excludes initial margin and fell short more often than it should.
+6. **A book within its limit can hold a position that is not.** The example book uses 54% of its limit of 2%, coffee 111% of
+   its own. Before a book grows, every market in it has to have room as well.
+7. **Keep more cash than the 99% figure.** It excludes initial margin and fell short more often than it should.
 
 ## Limitations
 
@@ -290,6 +292,11 @@ last shock and Realized EGARCH.
 - **Costs, liquidity and exchange margin changes** are not modelled.
 
 ## Corrections
+
+**26 December 2026.** The report of `skewrisk limits` compared only the bad day of the whole book with its limit. For the
+example book it said that all positions could grow by a factor of 1.86, although coffee was already over the limit of its own
+market. Now the tighter of the two limits counts, 0.90 in the example, and the report names the market that sets it. The
+tables of the study and of the example are the same as before.
 
 **25 December 2026.** The returns of WTI, RBOB and ULSD on roll days, which the price file lacks, were filled in
 ([Data](#data)). The models of these three markets were estimated again; the other 25 keep their returns and forecasts. The

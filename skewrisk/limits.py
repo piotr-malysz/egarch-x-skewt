@@ -187,6 +187,16 @@ def book_risk(returns, book):
     return total, table.sort_values("%", ascending=False)
 
 
+def room(es, limit, used):
+    """How many times today's size all positions together can have, and the market that sets it (None: the book itself).
+
+    The book has a limit and so has every market in it. Both must hold, so the smaller number counts.
+    ``used``: % of its own limit that each position uses."""
+    tightest = used.idxmax()
+    book, market = limit / es, 100.0 / used[tightest]
+    return (book, None) if book <= market else (market, tightest)
+
+
 def report(returns, book, limit, budget, ranges=None):
     """Tables of the limits, the coming reports and the book, and the report as text."""
     ranges = {} if ranges is None else ranges
@@ -200,8 +210,14 @@ def report(returns, book, limit, budget, ranges=None):
 
     es, cash = total["bad day"], total["cash"]
     note = f"worst point within {HORIZON} sessions, initial margin not included;"
-    verdict = (f"within, could grow by a factor of {limit / es:.2f}" if es <= limit
-               else f"BREACHED, scale all positions by {limit / es:.2f}")
+    whole = f"{'within' if es <= limit else 'BREACHED'}, {100 * es / limit:.0f}% used"
+    over = table[table["used %"] > 100.0]
+    names = [f"{m} ({abs(p):g} held, at most {100 * abs(p) / u:.1f})"
+             for m, p, u in zip(over.market, over.position, over["used %"])]
+    size, tightest = room(es, limit, table["used %"])
+    most = table.loc[table["used %"].idxmax()]
+    single = f"BREACHED: {', '.join(names)}" if names else f"within, most used: {most.market} ({most['used %']:.0f}%)"
+    who = "the book" if tightest is None else table.market[tightest]
     digits = {"trend": 1, "volatility": 0, "60-day volatility": 0, "used %": 0}
     mine = coming[coming.code.isin(book.index)].drop(columns="code")
     text = f"""
@@ -219,7 +235,9 @@ limit cut: against an ordinary day; used then: how much of the limit the positio
 {mine.round(0).to_string() if len(mine) else "none"}
 {dates_warning(max(s.session for s in states.values()))}
 Book of {len(book)} positions, % of capital
-  bad day                          {es:6.2f}   limit {limit:g}: {verdict}
+  bad day                          {es:6.2f}   limit {limit:g}: {whole}
+  limits of single markets                  {single}
+  all positions together           {size:6.2f}   times today's size at most, set by {who}
   bad day by the 60-day rule       {total["bad day by rule"]:6.2f}
   loss after {HORIZON} sessions, {ALPHA:.1%}     {total["month"]:6.2f}
   cash for margin calls, {CASH_LEVEL:.0%}       {cash:6.2f}   {note}

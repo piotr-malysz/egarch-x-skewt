@@ -51,8 +51,9 @@ skewrisk limits --book my_book.csv --prices my_closes.csv --limit 2 --budget 0.5
 
 `my_book.csv` holds market codes and positions in % of capital. For each market the report gives the largest long and
 short position within the budget for the next session and how much of it is used, then the reports of the next five weeks
-that touch the book. For the book it gives the bad day against its limit, the loss after a month, the cash to keep for
-margin calls, and which positions the bad day comes from. Your files (`my_*.csv`) and reports (`output/`) stay out of git.
+that touch the book. For the book it gives the bad day against its limit, the size that all positions together can have,
+the loss after a month, the cash to keep for margin calls, and which positions the bad day comes from. Your files
+(`my_*.csv`) and reports (`output/`) stay out of git.
 Two extracts for the example book, for Monday 13 July 2026:
 
 | Market | Trend | Bad day long / short | Max long / short, % of capital | Max by the rule |
@@ -65,6 +66,9 @@ Two extracts for the example book, for Monday 13 July 2026:
 |---|---|---|---|
 | 12 August, WASDE with crop survey | Corn | 48% lower | 145% |
 | 12 August, WASDE with crop survey | Soybeans | 48% lower | 141% |
+
+The book uses 54% of its own limit, but coffee is over the limit of its market: 4.0% of capital against 3.6%. The tighter
+limit counts, so the report does not let this book grow. In the same proportions it may have at most 0.90 of its size.
 
 **The pinned prices end on 10 July 2026.** For today's limits pass your own roll-adjusted closes with `--prices`.
 
