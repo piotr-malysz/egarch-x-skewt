@@ -187,6 +187,12 @@ def book_risk(returns, book):
     return total, table.sort_values("%", ascending=False)
 
 
+def down(x, digits):
+    """``x`` rounded down: a limit that is printed must be safe to use as it stands."""
+    k = 10.0**digits
+    return np.floor(np.asarray(x) * k + 1e-9) / k
+
+
 def room(es, limit, used):
     """How many times today's size all positions together can have, and the market that sets it (None: the book itself).
 
@@ -212,9 +218,10 @@ def report(returns, book, limit, budget, ranges=None):
     note = f"worst point within {HORIZON} sessions, initial margin not included;"
     whole = f"{'within' if es <= limit else 'BREACHED'}, {100 * es / limit:.0f}% used"
     over = table[table["used %"] > 100.0]
-    names = [f"{m} ({abs(p):g} held, at most {100 * abs(p) / u:.1f})"
+    names = [f"{m} ({abs(p):g} held, at most {down(100 * abs(p) / u, 1):.1f})"
              for m, p, u in zip(over.market, over.position, over["used %"])]
     size, tightest = room(es, limit, table["used %"])
+    shown = table.assign(**{c: down(table[c], 1) for c in ("max long", "max short", "max by rule")})
     most = table.loc[table["used %"].idxmax()]
     single = f"BREACHED: {', '.join(names)}" if names else f"within, most used: {most.market} ({most['used %']:.0f}%)"
     who = "the book" if tightest is None else table.market[tightest]
@@ -226,8 +233,9 @@ A bad day is the average of the worst {ALPHA:.1%} of days.
 max long, max short: the position, in % of capital, that loses {budget:g}% of capital on a bad day
 max by rule: the same from the 60-day volatility and a normal tail; trend: return of the past year over its volatility
 volatility: of an ordinary day; the limits also know the reports of the session and the days since the last close
+All limits are rounded down; round the number of contracts down as well.
 
-{table.round({c: digits.get(c, 1) for c in table.columns[1:]}).to_string()}
+{shown.round({c: digits.get(c, 1) for c in shown.columns[1:]}).to_string()}
 
 Reports in the next {AHEAD // 7} weeks on markets of the book (EIA: the next one, then every week)
 limit cut: against an ordinary day; used then: how much of the limit the position uses that day, at today's volatility
@@ -237,7 +245,7 @@ limit cut: against an ordinary day; used then: how much of the limit the positio
 Book of {len(book)} positions, % of capital
   bad day                          {es:6.2f}   limit {limit:g}: {whole}
   limits of single markets                  {single}
-  all positions together           {size:6.2f}   times today's size at most, set by {who}
+  all positions together           {down(size, 2):6.2f}   times today's size at most, set by {who}
   bad day by the 60-day rule       {total["bad day by rule"]:6.2f}
   loss after {HORIZON} sessions, {ALPHA:.1%}     {total["month"]:6.2f}
   cash for margin calls, {CASH_LEVEL:.0%}       {cash:6.2f}   {note}

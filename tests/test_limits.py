@@ -1,3 +1,5 @@
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -65,7 +67,21 @@ def test_a_market_over_its_limit_keeps_the_book_from_growing(returns):
     used = tables["limits"].loc["CL", "used %"]
     assert total["bad day"] < 50.0 and used > 100.0
     assert "BREACHED: WTI crude (40 held" in text
-    assert f"{100 / used:.2f}   times today's size at most, set by WTI crude" in text
+    assert f"{np.floor(100 * 100 / used) / 100:.2f}   times today's size at most, set by WTI crude" in text
+
+
+def test_limits_are_rounded_down():
+    assert limits.down(0.906, 2) == 0.90 and limits.down(3.69, 1) == 3.6
+    assert limits.down(0.9, 2) == 0.90 and limits.down(12.0, 1) == 12.0  # a round number stays
+
+
+@pytest.mark.parametrize("limit, budget", [(50.0, 0.5), (0.7, 5.0)])  # a market sets the size, then the book itself
+def test_the_printed_size_keeps_every_limit(returns, limit, budget):
+    book = pd.Series({"CL": 11.0, "S": -7.0, "GC": 9.0})
+    _, _, text = limits.report(returns, book, limit=limit, budget=budget)
+    size = float(re.search(r"all positions together +([\d.]+) +times", text).group(1))
+    tables, total, _ = limits.report(returns, size * book, limit=limit, budget=budget)
+    assert size > 0 and tables["limits"]["used %"].max() <= 100.0 + 1e-6 and total["bad day"] <= limit * (1 + 1e-4)
 
 
 def test_one_session_simulation_matches_the_formula(returns):

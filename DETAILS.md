@@ -293,6 +293,10 @@ last shock and Realized EGARCH.
 
 ## Corrections
 
+**29 December 2026.** The report of `skewrisk limits` rounded its limits to the nearest digit. A limit of 0.906 times today's
+size was printed as 0.91, and a book cut to 0.91 would still have been over it. All printed limits are now rounded down. The
+saved tables hold the exact numbers and are the same as before.
+
 **26 December 2026.** The report of `skewrisk limits` compared only the bad day of the whole book with its limit. For the
 example book it said that all positions could grow by a factor of 1.86, although coffee was already over the limit of its own
 market. Now the tighter of the two limits counts, 0.90 in the example, and the report names the market that sets it. The
